@@ -145,7 +145,19 @@ export function comparable(body: string): string {
 
 const commitMessage = (id: string, hash: string): string => `${COMMIT_PREFIX} ${id.slice(0, 8)} to ${hash.slice(0, 8)}`;
 const pullTitle = (name: string, hash: string): string => `chore(wasmlock): re-pin ${name} to ${hash.slice(0, 8)}`;
-const issueTitle = (name: string): string => `wasmlock: upgrade pending for ${name}`;
+/** The title of an early warning: the contract and the candidate code hash, so a newer candidate is a new issue and a closed one is not reopened. */
+const issueTitle = (name: string, candidate: string): string => `wasmlock: upgrade pending for ${name} (${candidate})`;
+const ISSUE_TITLE = /^(wasmlock: upgrade pending for .+) \((?:[0-9a-f]{8}|unknown)\)$/;
+
+/** The first 8 characters of the candidate code hash the check read, or `unknown` when it named none or not exactly one. */
+function candidateOf(contract: ContractResult): string {
+  const found = new Set<string>();
+  for (const rule of contract.pending?.rules ?? []) {
+    if (rule.state === "pending" && typeof rule.candidateHash === "string" && HASH.test(rule.candidateHash)) found.add(rule.candidateHash.slice(0, 8));
+  }
+  const [only] = found;
+  return found.size === 1 && only !== undefined ? only : "unknown";
+}
 
 // ---------------------------------------------------------------------------------------------
 // What a run did
@@ -472,7 +484,7 @@ async function proposeIssues(
   const settled = report.contracts.filter((contract) => contract.status === "drift" || contract.status === "clean");
   if (pending.length === 0 && settled.length === 0) return;
 
-  // The label is created only when there is an issue to open. Without it, or when it cannot be created, the open issues are searched by title.
+  // The label is created only when there is an issue to open. Without it, or when it cannot be created, the issues are searched by title.
   let labelled = false;
   try {
     labelled = await repo.labelExists(ISSUE_LABEL);
@@ -483,17 +495,28 @@ async function proposeIssues(
   } catch (error) {
     ctx.out(`::warning title=wasmlock propose::the ${ISSUE_LABEL} label could not be created, so open issues are searched by title\n${stopBlock(scrub(describeError(repo, error)))}`);
   }
-  let open: Issue[];
+  let found: Issue[];
   try {
-    const listed = await repo.listIssues(labelled ? ISSUE_LABEL : null);
-    if (listed.capped) note(`The list of open issues was cut at ${String(MAX_PAGES * PER_PAGE)}: an issue beyond it is not found.`);
-    open = listed.items;
+    const listed = await repo.listIssues(labelled ? ISSUE_LABEL : null, "all");
+    if (listed.capped) note(`The list of issues was cut at ${String(MAX_PAGES * PER_PAGE)}: an issue beyond it is not found.`);
+    found = listed.items;
   } catch (error) {
-    fail({ kind: "issue", outcome: "failed", id: null, label: null, url: null, number: null, detail: "the open issues could not be listed", reason: describeError(repo, error) });
+    fail({ kind: "issue", outcome: "failed", id: null, label: null, url: null, number: null, detail: "the issues could not be listed", reason: describeError(repo, error) });
     return;
   }
+  // An open issue wins over a closed one of the same title. Open issues are also grouped by contract, for closing.
   const byTitle = new Map<string, Issue>();
-  for (const issue of open) if (!byTitle.has(issue.title)) byTitle.set(issue.title, issue);
+  const openByContract = new Map<string, Issue[]>();
+  for (const issue of found) {
+    const known = byTitle.get(issue.title);
+    if (known === undefined || (!known.open && issue.open)) byTitle.set(issue.title, issue);
+    const base = issue.open ? ISSUE_TITLE.exec(issue.title)?.[1] : undefined;
+    if (base !== undefined) {
+      const list = openByContract.get(base);
+      if (list === undefined) openByContract.set(base, [issue]);
+      else list.push(issue);
+    }
+  }
 
   if (pending.length > MAX_CONTRACTS) note(`${String(pending.length)} contracts are pending: the first ${String(MAX_CONTRACTS)} were processed and ${String(pending.length - MAX_CONTRACTS)} are left for the next run.`);
   for (let i = 0; i < Math.min(pending.length, MAX_CONTRACTS); i++) {
@@ -501,7 +524,12 @@ async function proposeIssues(
     if (contract === undefined) continue;
     const who = { id: contract.id, label: contract.label };
     try {
-      const title = issueTitle(names.get(contract.id) ?? contract.id.slice(0, 8));
+      const title = issueTitle(names.get(contract.id) ?? contract.id.slice(0, 8), candidateOf(contract));
+      const known = byTitle.get(title);
+      if (known !== undefined && !known.open) {
+        result.entries.push({ kind: "issue", outcome: "ignored", ...who, url: known.url, number: known.number, detail: "a person closed the early warning for this candidate, so it is ignored" });
+        continue;
+      }
       const run = await ctx.run(["diff", "--pending", contract.id, "--format=md", ...cliArgs], ctx.workingDirectory);
       if (run.stderr !== "") ctx.out(`wasmlock propose: the CLI wrote to its error output:\n${stopBlock(scrub(run.stderr))}`);
       if (run.timedOut === true || run.truncated || (run.code !== 0 && run.code !== 1 && run.code !== 3) || run.stdout === "") {
@@ -509,7 +537,7 @@ async function proposeIssues(
         continue;
       }
       const desired = fitBody(`${ISSUE_LINE}\n\n${run.stdout}`);
-      const existing = byTitle.get(title);
+      const existing = known;
       if (existing === undefined) {
         const created = await repo.createIssue(title, desired, labelled ? [ISSUE_LABEL] : []);
         byTitle.set(title, created);
@@ -527,22 +555,23 @@ async function proposeIssues(
     }
   }
 
-  // An issue whose contract is no longer pending: the upgrade was applied or reverted.
+  // Issues whose contract is no longer pending: the upgrade was applied or reverted.
   let closes = 0;
   for (const contract of settled) {
-    const issue = byTitle.get(issueTitle(names.get(contract.id) ?? contract.id.slice(0, 8)));
-    if (issue === undefined) continue;
-    if (closes++ >= MAX_CONTRACTS) {
-      note("More issues than one run closes are waiting to be closed.");
-      break;
-    }
-    try {
-      await repo.comment(issue.number, CLOSED_WORDS);
-      await repo.updateIssue(issue.number, { closed: true });
-      result.entries.push({ kind: "issue", outcome: "closed", id: contract.id, label: contract.label, url: issue.url, number: issue.number, detail: "the upgrade is no longer pending, so the issue was closed" });
-      if (issue.url !== null) result.issues.push(issue.url);
-    } catch (error) {
-      fail({ kind: "issue", outcome: "failed", id: contract.id, label: contract.label, url: issue.url, number: issue.number, detail: "the issue could not be closed", reason: describeError(repo, error) });
+    const base = issueTitle(names.get(contract.id) ?? contract.id.slice(0, 8), "x").replace(/ \(x\)$/, "");
+    for (const issue of openByContract.get(base) ?? []) {
+      if (closes++ >= MAX_CONTRACTS) {
+        note("More issues than one run closes are waiting to be closed.");
+        return;
+      }
+      try {
+        await repo.comment(issue.number, CLOSED_WORDS);
+        await repo.updateIssue(issue.number, { closed: true });
+        result.entries.push({ kind: "issue", outcome: "closed", id: contract.id, label: contract.label, url: issue.url, number: issue.number, detail: "the upgrade is no longer pending, so the issue was closed" });
+        if (issue.url !== null) result.issues.push(issue.url);
+      } catch (error) {
+        fail({ kind: "issue", outcome: "failed", id: contract.id, label: contract.label, url: issue.url, number: issue.number, detail: "the issue could not be closed", reason: describeError(repo, error) });
+      }
     }
   }
 }

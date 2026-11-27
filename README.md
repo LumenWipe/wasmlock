@@ -578,9 +578,10 @@ touches only its own entry. It then opens, or updates, one pull request:
 - The pull request is never a draft, its base is the base branch, and the `labels` are added afterwards. A label that cannot be added is a warning, not a failure.
 
 For each contract with a pending upgrade (when `pending-issues` is `true`), it keeps one open issue
-titled `wasmlock: upgrade pending for <label or short id>`, labelled `wasmlock` (the label is
-created if it does not exist; if that fails the action warns and finds the issue by its exact
-title among the open issues). The body is a fixed paragraph and `wasmlock diff --pending --format md`
+titled `wasmlock: upgrade pending for <label or short id> (<first 8 of the candidate hash>)`
+(`unknown` when the check names no single candidate), labelled `wasmlock` (the label is created if
+it does not exist; if that fails the action warns and finds the issue by its exact title among
+all the issues, open and closed). The body is a fixed paragraph and `wasmlock diff --pending --format md`
 for the contract. It is created when missing, its body is edited only when it differs, and it is
 closed with a fixed comment when the contract is no longer pending: the upgrade was applied (a
 re-pin pull request follows) or reverted.
@@ -602,6 +603,10 @@ re-pin pull request follows) or reverted.
 | a branch of the proposal's name and no pull request | builds on it when all its commits are its own (the end of a run that stopped half way), else leaves it alone |
 | a contract the CLI could not update (an incomplete read, a failure locating the upgrade, a Stellar Asset Contract) | opens nothing, writes a warning annotation and a summary line; `fail-on` decides the job |
 | a drift that is not a change of the code hash | opens nothing and says so |
+| a pending upgrade and an open issue with the title of its candidate | edits the body only if it differs, else nothing (updated or unchanged) |
+| a pending upgrade and only a closed issue with that title | nothing: a person closed it, it is not reopened (ignored) |
+| a pending upgrade with a candidate hash that has no issue | opens a new issue (created) |
+| a contract that is no longer pending (applied or reverted) and an open issue of it | closes it with a fixed comment (closed) |
 | a call to the API that fails | reports that contract as failed and goes on with the others; the job fails once they are done |
 
 A commit is "its own" only when its whole message is `chore(wasmlock): re-pin <8 characters> to
@@ -614,7 +619,13 @@ The action keeps no state of its own, as Renovate does not. The state is the bra
 contract and code hash. Closing a pull request without merging it means "ignore this version";
 the next version has another branch and is proposed. Merging it changes the base lockfile, so the
 contract is no longer drifted at the next check. Re-opening a closed pull request asks for it again.
-A closed issue is not remembered: the next run opens a new one while the upgrade is pending.
+The same holds for issues, keyed on the candidate hash: an issue a person closed is not reopened,
+and a different candidate hash is a new issue. A candidate hash cannot become pending again after
+it was applied, so an issue the action closed itself blocks nothing.
+
+Limitation: an issue of a contract that was removed from the lockfile, or whose label changed, is
+not closed, because the title is the key. An open issue of an older candidate stays open until the
+contract is no longer pending.
 
 #### Permissions and what it never does
 

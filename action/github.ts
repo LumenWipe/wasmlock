@@ -293,6 +293,7 @@ export interface Issue {
   readonly url: string | null;
   readonly title: string;
   readonly body: string;
+  readonly open: boolean;
 }
 
 export interface Paged<T> {
@@ -340,7 +341,7 @@ function parsePull(value: unknown, endpoint: string, check: (url: unknown) => st
 
 function parseIssue(value: unknown, endpoint: string, check: (url: unknown) => string | null): Issue {
   if (!isRecord(value)) return shape(endpoint);
-  return { number: count(value["number"], endpoint), url: check(value["html_url"]), title: text(value["title"], endpoint), body: optionalText(value["body"], endpoint) };
+  return { number: count(value["number"], endpoint), url: check(value["html_url"]), title: text(value["title"], endpoint), body: optionalText(value["body"], endpoint), open: value["state"] !== "closed" };
 }
 
 /** The repository a run writes to, through a {@link GitHubClient}. Every method names its class of endpoint in errors, never an id. */
@@ -473,10 +474,10 @@ export class Repository {
     await this.#client.request("POST", "POST label", `${this.#root}/labels`, { body: { name, color, description }, accept: [422] });
   }
 
-  /** The open issues, optionally only those with a label. Pull requests, which the issues endpoint also lists, are left out. */
-  listIssues(label: string | null): Promise<Paged<Issue>> {
+  /** The issues, open or all, optionally only those with a label. Pull requests, which the issues endpoint also lists, are left out. */
+  listIssues(label: string | null, state: "open" | "all"): Promise<Paged<Issue>> {
     const endpoint = "GET issues";
-    return this.#list(endpoint, `${this.#root}/issues`, { state: "open", ...(label === null ? {} : { labels: label }) }, (item) => (isRecord(item) && "pull_request" in item ? null : parseIssue(item, endpoint, this.#check)));
+    return this.#list(endpoint, `${this.#root}/issues`, { state, ...(label === null ? {} : { labels: label }) }, (item) => (isRecord(item) && "pull_request" in item ? null : parseIssue(item, endpoint, this.#check)));
   }
 
   async createIssue(title: string, body: string, labels: readonly string[]): Promise<Issue> {

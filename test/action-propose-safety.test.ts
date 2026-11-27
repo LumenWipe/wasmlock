@@ -522,6 +522,22 @@ describe("hostile text", () => {
     }
   }, 120_000);
 
+  test("an issue title is plain text, over a hostile label, with the candidate hash", async () => {
+    const dir = tempDir();
+    const diff = join(dir, "diff.md");
+    writeFileSync(diff, "# a pending diff\n");
+    const s = await scenario(40, ["pending"], { FAKE_DIFF_OUTPUT: diff });
+    const result = await run(s);
+    try {
+      expect(result.code).toBe(0);
+      expect(s.fake.issues()).toHaveLength(40);
+      for (const issue of s.fake.issues()) expect(issue.title, issue.title).toMatch(/^wasmlock: upgrade pending for [A-Za-z0-9 ._-]{1,40} \([0-9a-f]{8}\)$/);
+      expectCleanLog(result);
+    } finally {
+      result.dispose();
+    }
+  }, 120_000);
+
   test("the hostile fixture: the title and the body the API received carry no live markdown, no control or bidirectional character, no command", async () => {
     const lock = lockText("hostile.json");
     const { fake, ws } = await repository(lock);

@@ -413,7 +413,7 @@ describe("several contracts", () => {
 
 describe("pending upgrades", () => {
   const pendingLock = (): string => lockText("diff-aquarius-pending.json");
-  const TITLE_PENDING = "wasmlock: upgrade pending for aquarius-router";
+  const TITLE_PENDING = `wasmlock: upgrade pending for aquarius-router (${HASH8})`;
 
   test("a pending contract opens one labelled issue with the diff, a second run leaves it alone", async () => {
     const { fake, ws } = await repository(pendingLock());
@@ -472,6 +472,39 @@ describe("pending upgrades", () => {
       expect(fake.pulls()).toHaveLength(1);
       const outputs = parseOutputs(result.outputs);
       expect(JSON.parse(outputs["issues"] ?? "[]") as string[]).toEqual([`${fake.url}/${REPOSITORY}/issues/${String(number)}`]);
+    } finally {
+      result.dispose();
+    }
+  }, 120_000);
+
+  test("an issue a person closed is not reopened and not replaced: no write, and the summary says so", async () => {
+    const { fake, ws } = await repository(pendingLock());
+    fakes.push(fake);
+    const number = fake.seedIssue({ title: TITLE_PENDING, labels: ["wasmlock"], body: "old", state: "closed" });
+    const result = await propose(fake, ws, pkg, { WASMLOCK_ACTION_RPC: pendingServer.url });
+    try {
+      expect(result.code).toBe(0);
+      expect(fake.writes()).toEqual([]);
+      expect(fake.item(number)?.state).toBe("closed");
+      expect(fake.issues()).toHaveLength(1);
+      expect(summaryOf(result)).toContain("a person closed the early warning for this candidate, so it is ignored");
+      expect(summaryOf(result)).toContain("| issue |");
+      expect(parseOutputs(result.outputs)["issues"]).toBe("[]");
+      const lists = fake.requests.filter((r) => r.method === "GET" && r.path.endsWith("/issues"));
+      expect(lists.map((r) => new URL(r.url, fake.url).searchParams.get("state"))).toEqual(["all"]);
+    } finally {
+      result.dispose();
+    }
+  }, 120_000);
+
+  test("a different candidate hash is a new issue, and the closed one of the old candidate stays closed", async () => {
+    const { fake, ws } = await repository(pendingLock());
+    fakes.push(fake);
+    fake.seedIssue({ title: "wasmlock: upgrade pending for aquarius-router (deadbeef)", labels: ["wasmlock"], state: "closed" });
+    const result = await propose(fake, ws, pkg, { WASMLOCK_ACTION_RPC: pendingServer.url });
+    try {
+      expect(fake.writes().map((r) => r.method)).toEqual(["POST"]);
+      expect(fake.issues().map((i) => `${i.title} ${i.state}`)).toEqual(["wasmlock: upgrade pending for aquarius-router (deadbeef) closed", `${TITLE_PENDING} open`]);
     } finally {
       result.dispose();
     }
