@@ -1,5 +1,5 @@
 name: wasmlock
-description: Check the pinned third-party Soroban contracts of a repository against the live ledger and report drift, pending upgrades and checks that could not be completed.
+description: Check the pinned third-party Soroban contracts of a repository against the live ledger, report drift and pending upgrades, and optionally propose a re-pin as a pull request.
 author: wasmlock
 branding:
   icon: lock
@@ -38,6 +38,38 @@ inputs:
     description: Directory the check runs in.
     required: false
     default: "."
+  mode:
+    description: check (the default) reports. propose reports and then opens or updates one pull request per drifted contract and one issue per pending upgrade, through the GitHub API.
+    required: false
+    default: check
+  token:
+    description: Required in propose mode. A GitHub token with contents, pull requests and issues write access. Pass it from a secret; it is masked in the logs and used only for calls to the GitHub API.
+    required: false
+    default: ""
+  base-branch:
+    description: The branch the pull requests target. Empty means the default branch of the repository. The checkout must be at its head.
+    required: false
+    default: ""
+  branch-prefix:
+    description: Prefix of the branches this action creates. It must end with a slash.
+    required: false
+    default: wasmlock/
+  labels:
+    description: Comma separated labels to put on the pull requests it opens.
+    required: false
+    default: ""
+  pr-limit:
+    description: The most open pull requests of this action at once. At the limit it opens no new one and still updates the others.
+    required: false
+    default: "5"
+  pending-issues:
+    description: true opens one issue per contract with a pending upgrade, false opens none.
+    required: false
+    default: "true"
+  api-url:
+    description: Advanced. The base URL of the GitHub REST API, https or a loopback address. The self test of this repository points it at a local fake.
+    required: false
+    default: ${{ github.api_url }}
 
 outputs:
   status:
@@ -61,6 +93,12 @@ outputs:
   report:
     description: Path of the JSON report of the CLI, written to the runner temp directory. Empty when there is none.
     value: ${{ steps.run.outputs.report }}
+  pull-requests:
+    description: A single-line JSON array of the URLs of the pull requests created or updated by this run. Set in propose mode only.
+    value: ${{ steps.run.outputs.pull-requests }}
+  issues:
+    description: A single-line JSON array of the URLs of the issues created, updated or closed by this run. Set in propose mode only.
+    value: ${{ steps.run.outputs.issues }}
 
 runs:
   using: composite
@@ -71,11 +109,12 @@ runs:
         node-version: 22
         package-manager-cache: false
 
-    - name: Mask the RPC headers
+    - name: Mask the secrets
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
         WASMLOCK_RPC_HEADERS: ${{ inputs.rpc-headers }}
+        WASMLOCK_ACTION_TOKEN: ${{ inputs.token }}
       run: node "$ACTION_PATH/action/mask.ts"
 
     - name: Install wasmlock
@@ -113,5 +152,13 @@ runs:
         WASMLOCK_ACTION_RPC: ${{ inputs.rpc }}
         WASMLOCK_ACTION_FAIL_ON: ${{ inputs.fail-on }}
         WASMLOCK_ACTION_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        WASMLOCK_ACTION_MODE: ${{ inputs.mode }}
+        WASMLOCK_ACTION_TOKEN: ${{ inputs.token }}
+        WASMLOCK_ACTION_BASE_BRANCH: ${{ inputs.base-branch }}
+        WASMLOCK_ACTION_BRANCH_PREFIX: ${{ inputs.branch-prefix }}
+        WASMLOCK_ACTION_LABELS: ${{ inputs.labels }}
+        WASMLOCK_ACTION_PR_LIMIT: ${{ inputs.pr-limit }}
+        WASMLOCK_ACTION_PENDING_ISSUES: ${{ inputs.pending-issues }}
+        WASMLOCK_ACTION_API_URL: ${{ inputs.api-url }}
         WASMLOCK_RPC_HEADERS: ${{ inputs.rpc-headers }}
       run: node "$ACTION_PATH/action/main.ts"
