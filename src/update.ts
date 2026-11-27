@@ -16,6 +16,7 @@ import type { ContractEntry, Lockfile, Reach } from "./lockfile.ts";
 import { validateLockfile } from "./lockfile.ts";
 import type { Network } from "./network.ts";
 import { RpcError, type RpcTransport } from "./rpc.ts";
+import type { Rule } from "./rules.ts";
 import { locateUpgrade, type UpgradeLocation } from "./upgrade.ts";
 
 /** Printed first in every report: the tool proposes, a person decides. */
@@ -51,6 +52,8 @@ export interface UpdateItem {
   readonly after: PinSummary | null;
   /** The classifier's report for the change. Null unless the contract was updated. */
   readonly diff: DiffReport | null;
+  /** Why a contract was left as it is although its pin still holds: an upgrade is pending. Only set then. */
+  readonly note?: string;
   /** True when the classifier found a breaking or potentially breaking interface change. */
   readonly flagged: boolean;
   readonly location: UpgradeLocation | null;
@@ -128,6 +131,7 @@ export async function planUpdate(
   ids: readonly string[] | undefined,
   transport: RpcTransport,
   dryRun: boolean,
+  userRules: readonly Rule[] = [],
 ): Promise<UpdatePlan> {
   const byId = new Map(lockfile.contracts.map((contract) => [contract.id, contract]));
   const pick = (id: string): ContractEntry => {
@@ -137,7 +141,7 @@ export async function planUpdate(
   };
   const targets: readonly ContractEntry[] = ids === undefined ? lockfile.contracts : [...new Set(ids)].map(pick);
 
-  const { results, ledger, reader } = await evaluateLockfile({ ...lockfile, contracts: targets }, transport);
+  const { results, ledger, reader } = await evaluateLockfile({ ...lockfile, contracts: targets }, transport, userRules);
   const items: UpdateItem[] = [];
   const replacements = new Map<string, ContractEntry>();
   for (const [index, entry] of targets.entries()) {
@@ -145,6 +149,15 @@ export async function planUpdate(
     if (result === undefined) throw new Error("evaluateLockfile returned fewer results than contracts");
     if (result.status === "incomplete") {
       items.push(itemOf(entry, result, "not-updated", { reasons: result.reasons }));
+      continue;
+    }
+    if (result.status === "pending") {
+      const fired = (result.pending?.rules ?? []).filter((outcome) => outcome.state === "pending");
+      const candidates = [...new Set(fired.flatMap((outcome) => (outcome.candidateHash === null ? [] : [outcome.candidateHash])))];
+      const note =
+        `an upgrade is pending (rule ${fired.map((outcome) => outcome.rule).join(", ")}${candidates.length === 0 ? "" : `, candidate ${candidates.join(", ")}`}): ` +
+        "the pin is left as it is, and update re-pins it once the upgrade is applied";
+      items.push(itemOf(entry, result, "unchanged", { note }));
       continue;
     }
     if (result.status !== "drift") {

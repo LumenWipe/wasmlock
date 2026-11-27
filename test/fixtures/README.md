@@ -105,3 +105,29 @@ hash and `getHealth` as recorded. `lockfile/update-soroswap.golden.json` is the 
 Synthetic cases (a chain of upgrades, no event found, pagination, the page cap, a repointed external
 tag, a contract address among the authorization entries, hostile sizes) are built in the tests with
 `test/support/tx.ts` and `test/support/fake.ts` and are labelled synthetic where they appear.
+
+## Pending upgrade fixtures
+
+The idle state is REAL. The instance entry of the Aquarius router in `rpc/mainnet.json` holds
+`FutureWASM` equal to the live hash and `UpgradeDeadline` equal to 0, and the tests decode it.
+
+`rpc/pending-aquarius.json` is RECONSTRUCTED, not recorded. `commit_upgrade` on the router was
+executed in ledger 65560332 (closed at unix time 1795087703) and applied in ledger 65663788, and the
+commit left the public provider's retained window, so the instance entry as it stood between the two
+cannot be read any more. `scripts/make-pending-fixture.ts` rebuilds it with the SDK's XDR types from
+the real instance entry in `rpc/mainnet.json`, changing only what the decoded commit transaction
+shows: `FutureWASM` is `2f8e7d7f237eca17e188c4e5d08b73b0065584b3d39f9e1d801993a8510a3107` (the real
+entry already holds it, so this changes nothing), `UpgradeDeadline` is 1795346903 (a `u64`) and the
+executable is the OLD hash `c99539b023df4a28d7857d33ca4c915c2e20fec04f12b125132b84fbdf94dad3`. The
+instance's `lastModifiedLedgerSeq` is the commit ledger. The latest ledger (65560340) and its close
+time (1795087743) are chosen, shortly after the commit. The code entries are the recorded one of the
+old hash (as `rpc/mainnet.json` has it, without bytes) and the one of the new hash with the stripped
+Wasm as its code, as in `rpc/diff-upgrades.json`. It is self contained: the replay server needs no
+other file for it.
+
+`lockfile/diff-aquarius-pending.json` is `lockfile/diff-aquarius.json` (the router pinned at the old
+hash) with `"pending": ["aquarius-timelock"]`.
+
+The unit tests also build SYNTHETIC instances with `test/support/builders.ts`: a bare Symbol key, a
+Vec key with several kinds of parts, every value type, wrong types, duplicate keys and storage maps of
+5,000 entries. They are labelled synthetic where they appear and say nothing about any real contract.

@@ -7,6 +7,7 @@ import { writeFileAtomic } from "./atomic.ts";
 import { checkLockfile, formatReport } from "./check.ts";
 import { ConfigError, parseHeaders, parseTimeout, resolveEndpoint } from "./config.ts";
 import { diffContract } from "./diff.ts";
+import { diffPending } from "./diff-pending.ts";
 import { formatDiff, isDiffFormat } from "./diff-format.ts";
 import { EXIT } from "./exit.ts";
 import { canonicalJson } from "./json.ts";
@@ -14,6 +15,7 @@ import { emptyLockfile, FUNCTION_NAME, LOCKFILE_NAME, parseLockfile, serializeLo
 import { isContractAddress } from "./strkey.ts";
 import { isNetwork } from "./network.ts";
 import { createRpcTransport, DEFAULT_TIMEOUT_MS, type RpcTransport } from "./rpc.ts";
+import { loadRules, RULES_FILE_NAME, RULE_NAME } from "./rules.ts";
 import { planUpdate } from "./update.ts";
 import { formatUpdateJson, formatUpdateMarkdown, formatUpdateText, isUpdateFormat } from "./update-report.ts";
 
@@ -25,6 +27,7 @@ commands:
   validate [file]   check that a lockfile (default ${LOCKFILE_NAME}) is well formed
   check             read the live ledger and report whether each pin still holds
   diff <contract>   compare the pinned interface with the live code's interface
+  diff --pending [contract]  compare it with the code of a pending upgrade (the candidate)
   add <contract>    read a live contract and pin it in the lockfile
   update [contract...]  re-pin the contracts that drifted and write a report
 
@@ -32,10 +35,12 @@ check options:
   --lockfile <path>    the lockfile (default ${LOCKFILE_NAME})
   --network <name>     fail unless the lockfile is for this network (mainnet or testnet)
   --rpc <url>          the RPC endpoint (else WASMLOCK_RPC_URL, else the public default)
+  --rules <path>       the pending-upgrade rules (default ${RULES_FILE_NAME} next to the lockfile, when it exists)
   --json               print the report as JSON
   --timeout <ms>       per-request timeout (default ${String(DEFAULT_TIMEOUT_MS)})
 
-exit codes: 0 all clean, 1 drift, 2 pending, 3 incomplete, 4 usage or lockfile error
+exit codes: 0 all clean, 1 drift, 2 pending (an upgrade is announced, not yet applied), 3 incomplete,
+4 usage or lockfile error. When mixed, drift wins over pending over incomplete.
 
 diff options:
   --lockfile <path>    the lockfile (default ${LOCKFILE_NAME})
@@ -43,6 +48,9 @@ diff options:
   --rpc <url>          the RPC endpoint (else WASMLOCK_RPC_URL, else the public default)
   --format <format>    text (default), json or md (a pull request section)
   --uses <a,b,...>     the functions you call, replacing the lockfile's uses for this run
+  --pending            diff against the candidate code of a pending upgrade; the contract is optional
+                       when exactly one contract of the lockfile is pending
+  --rules <path>       the pending-upgrade rules (default ${RULES_FILE_NAME} next to the lockfile, when it exists)
   --timeout <ms>       per-request timeout (default ${String(DEFAULT_TIMEOUT_MS)})
 
 diff exit codes: 0 nothing breaking, 1 a breaking or potentially breaking change,
@@ -54,6 +62,8 @@ add options:
   --rpc <url>          the RPC endpoint (else WASMLOCK_RPC_URL, else the public default)
   --label <text>       a name for the contract
   --uses <a,b,...>     the functions you call; each must be one the contract exports
+  --pending <a,b,...>  pending-upgrade rules to record for the contract (a preset or a rule in the rules file)
+  --rules <path>       the pending-upgrade rules (default ${RULES_FILE_NAME} next to the lockfile, when it exists)
   --no-snapshot        store the interface digest only (diff then cannot compare against this pin)
   --force              replace an existing entry
   --dry-run            print the entry and write nothing
@@ -67,9 +77,12 @@ update options:
   --network <name>     fail unless the lockfile is for this network (mainnet or testnet)
   --rpc <url>          the RPC endpoint (else WASMLOCK_RPC_URL, else the public default)
   --report-dir <path>  where report.json and report.md go (default ${DEFAULT_REPORT_DIR})
+  --rules <path>       the pending-upgrade rules (default ${RULES_FILE_NAME} next to the lockfile, when it exists)
   --dry-run            write nothing; print what would change
   --format <format>    console summary: text (default) or json
   --timeout <ms>       per-request timeout (default ${String(DEFAULT_TIMEOUT_MS)})
+
+A contract with a pending upgrade is left as it is and listed as unchanged with a note.
 
 update exit codes: 0 every drifted contract was updated or nothing needed updating, 3 a contract
 could not be read completely or cannot be pinned (nothing is written for it), 4 usage, lockfile or
@@ -91,6 +104,7 @@ async function check(args: readonly string[]): Promise<number> {
         network: { type: "string" },
         rpc: { type: "string" },
         json: { type: "boolean" },
+        rules: { type: "string" },
         timeout: { type: "string" },
       },
       allowPositionals: false,
@@ -99,19 +113,21 @@ async function check(args: readonly string[]): Promise<number> {
     return fail(error instanceof Error ? error.message : String(error));
   }
   try {
-    const lockfile = parseLockfile(readFileSync(values.lockfile ?? LOCKFILE_NAME, "utf8"));
+    const lockfilePath = values.lockfile ?? LOCKFILE_NAME;
+    const lockfile = parseLockfile(readFileSync(lockfilePath, "utf8"));
     if (values.network !== undefined) {
       if (!isNetwork(values.network)) throw new ConfigError('--network must be "mainnet" or "testnet"');
       if (values.network !== lockfile.network) {
         throw new ConfigError(`--network ${values.network} does not match the lockfile (${lockfile.network})`);
       }
     }
+    const rules = loadRules(lockfilePath, values.rules);
     const transport = createRpcTransport({
       url: resolveEndpoint(values.rpc, process.env, lockfile.network),
       headers: parseHeaders(process.env["WASMLOCK_RPC_HEADERS"]),
       timeoutMs: parseTimeout(values.timeout, DEFAULT_TIMEOUT_MS),
     });
-    const report = await checkLockfile(lockfile, transport);
+    const report = await checkLockfile(lockfile, transport, rules);
     process.stdout.write(values.json === true ? `${JSON.stringify(report, null, 2)}\n` : formatReport(report));
     return report.exitCode;
   } catch (error) {
@@ -127,6 +143,14 @@ function parseUses(text: string): string[] {
   return names;
 }
 
+/** The `--pending` value of `add`: a comma separated list of rule names. */
+function parseRuleNames(text: string): string[] {
+  const names = text.split(",").map((name) => name.trim());
+  const bad = names.find((name) => !RULE_NAME.test(name));
+  if (bad !== undefined) throw new ConfigError(`--pending: "${bad}" is not a valid rule name`);
+  return names;
+}
+
 async function diff(args: readonly string[]): Promise<number> {
   let parsed;
   try {
@@ -138,6 +162,8 @@ async function diff(args: readonly string[]): Promise<number> {
         rpc: { type: "string" },
         format: { type: "string" },
         uses: { type: "string" },
+        pending: { type: "boolean" },
+        rules: { type: "string" },
         timeout: { type: "string" },
       },
       allowPositionals: true,
@@ -148,24 +174,37 @@ async function diff(args: readonly string[]): Promise<number> {
   const { values, positionals } = parsed;
   try {
     const [contractId, ...extra] = positionals;
-    if (contractId === undefined || extra.length > 0) throw new ConfigError("diff takes exactly one contract address");
-    if (!isContractAddress(contractId)) throw new ConfigError(`${contractId} is not a valid contract address`);
+    const wantPending = values.pending === true;
+    if (extra.length > 0 || (contractId === undefined && !wantPending)) throw new ConfigError("diff takes exactly one contract address");
+    if (contractId !== undefined && !isContractAddress(contractId)) throw new ConfigError(`${contractId} is not a valid contract address`);
     const format = values.format ?? "text";
     if (!isDiffFormat(format)) throw new ConfigError('--format must be "text", "json" or "md"');
     const uses = values.uses === undefined ? undefined : parseUses(values.uses);
-    const lockfile = parseLockfile(readFileSync(values.lockfile ?? LOCKFILE_NAME, "utf8"));
+    const lockfilePath = values.lockfile ?? LOCKFILE_NAME;
+    const lockfile = parseLockfile(readFileSync(lockfilePath, "utf8"));
     if (values.network !== undefined) {
       if (!isNetwork(values.network)) throw new ConfigError('--network must be "mainnet" or "testnet"');
       if (values.network !== lockfile.network) {
         throw new ConfigError(`--network ${values.network} does not match the lockfile (${lockfile.network})`);
       }
     }
+    const rules = loadRules(lockfilePath, values.rules);
     const transport = createRpcTransport({
       url: resolveEndpoint(values.rpc, process.env, lockfile.network),
       headers: parseHeaders(process.env["WASMLOCK_RPC_HEADERS"]),
       timeoutMs: parseTimeout(values.timeout, DEFAULT_TIMEOUT_MS),
     });
-    const report = await diffContract(lockfile, contractId, transport, uses);
+    if (wantPending) {
+      const outcome = await diffPending(lockfile, contractId, transport, uses, rules);
+      if (outcome.kind === "none") {
+        process.stderr.write(`${outcome.message}\n`);
+        return outcome.exitCode;
+      }
+      process.stdout.write(formatDiff(outcome.report, format));
+      return outcome.report.exitCode;
+    }
+    if (contractId === undefined) throw new ConfigError("diff takes exactly one contract address");
+    const report = await diffContract(lockfile, contractId, transport, uses, rules);
     process.stdout.write(formatDiff(report, format));
     return report.exitCode;
   } catch (error) {
@@ -193,6 +232,8 @@ async function add(args: readonly string[]): Promise<number> {
         timeout: { type: "string" },
         label: { type: "string" },
         uses: { type: "string" },
+        pending: { type: "string" },
+        rules: { type: "string" },
         "no-snapshot": { type: "boolean" },
         force: { type: "boolean" },
         "dry-run": { type: "boolean" },
@@ -210,7 +251,9 @@ async function add(args: readonly string[]): Promise<number> {
     if (values.network !== undefined && !isNetwork(values.network)) throw new ConfigError('--network must be "mainnet" or "testnet"');
     if (values.label !== undefined && values.label.trim() === "") throw new ConfigError("--label must not be empty");
     const uses = values.uses === undefined ? undefined : parseUses(values.uses);
+    const pending = values.pending === undefined ? undefined : parseRuleNames(values.pending);
     const path = values.lockfile ?? LOCKFILE_NAME;
+    const rules = loadRules(path, values.rules);
     let lockfile: Lockfile;
     if (existsSync(path)) {
       lockfile = parseLockfile(readFileSync(path, "utf8"));
@@ -225,6 +268,8 @@ async function add(args: readonly string[]): Promise<number> {
       id: contractId,
       ...(values.label !== undefined && { label: values.label.trim() }),
       ...(uses !== undefined && { uses }),
+      ...(pending !== undefined && { pending }),
+      rules,
       snapshot: values["no-snapshot"] !== true,
       force: values.force === true,
     });
@@ -236,6 +281,7 @@ async function add(args: readonly string[]): Promise<number> {
       return EXIT.incomplete;
     }
     for (const note of result.notes) process.stderr.write(`note: ${note}\n`);
+    for (const warning of result.warnings) process.stderr.write(`warning: ${warning}\n`);
     const { entry } = result;
     if (values["dry-run"] === true) {
       process.stdout.write(canonicalJson(entry));
@@ -265,6 +311,7 @@ async function update(args: readonly string[]): Promise<number> {
         rpc: { type: "string" },
         timeout: { type: "string" },
         "report-dir": { type: "string" },
+        rules: { type: "string" },
         "dry-run": { type: "boolean" },
         format: { type: "string" },
       },
@@ -289,7 +336,7 @@ async function update(args: readonly string[]): Promise<number> {
     const reportDir = values["report-dir"] ?? DEFAULT_REPORT_DIR;
     if (existsSync(reportDir) && !statSync(reportDir).isDirectory()) throw new ConfigError(`--report-dir ${reportDir} exists and is not a directory`);
     const dryRun = values["dry-run"] === true;
-    const { report, lockfile: next } = await planUpdate(lockfile, positionals.length === 0 ? undefined : positionals, resolveTransport(values, lockfile), dryRun);
+    const { report, lockfile: next } = await planUpdate(lockfile, positionals.length === 0 ? undefined : positionals, resolveTransport(values, lockfile), dryRun, loadRules(path, values.rules));
     const written: string[] = [];
     if (!dryRun && report.summary.updated > 0) {
       mkdirSync(reportDir, { recursive: true });

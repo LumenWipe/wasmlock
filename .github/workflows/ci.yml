@@ -60,6 +60,14 @@ jobs:
           node test/support/replay-run.ts test/fixtures/rpc/mainnet.json -- check --json --lockfile test/fixtures/lockfile/live-pins-drifted.json
           code=$?
           test "$code" -eq 1
+      - name: Check against a reconstructed pending upgrade, offline (pending exits 2)
+        run: |
+          set +e
+          node test/support/replay-run.ts test/fixtures/rpc/pending-aquarius.json -- check --json --lockfile test/fixtures/lockfile/diff-aquarius-pending.json
+          code=$?
+          test "$code" -eq 2
+      - name: Diff against the candidate code of a pending upgrade, offline (nothing breaking exits 0)
+        run: node test/support/replay-run.ts test/fixtures/rpc/pending-aquarius.json -- diff --pending CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK --lockfile test/fixtures/lockfile/diff-aquarius-pending.json
       - name: Diff against recorded upgrades, offline (nothing removed or changed exits 0)
         run: node test/support/replay-run.ts test/fixtures/rpc/diff-upgrades.json -- diff CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK --lockfile test/fixtures/lockfile/diff-aquarius.json
       - name: Diff against recorded upgrades, offline (a changed signature exits 1)
@@ -94,7 +102,7 @@ jobs:
           npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
           node -e '
             const [pack] = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-            const bad = pack.files.map((f) => f.path).filter((p) => !/^(dist\/|LICENSE$|README\.md$|package\.json$)/.test(p));
+            const bad = pack.files.map((f) => f.path).filter((p) => !/^(dist\/|schema\/|LICENSE$|README\.md$|package\.json$)/.test(p));
             if (bad.length > 0) { console.error("unexpected files:", bad); process.exit(1); }
           ' "$RUNNER_TEMP/pack.json"
 
