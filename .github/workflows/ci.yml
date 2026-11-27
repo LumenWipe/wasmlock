@@ -219,8 +219,14 @@ jobs:
           test -s "$REPORT"
       - name: Assert that the action installed exactly one package
         run: |
-          for dir in "$RUNNER_TEMP"/wasmlock-action.*; do
-            test "$(ls -A "$dir/node_modules" | grep -v '^\.' | tr '\n' ' ')" = "wasmlock "
+          shopt -s nullglob
+          installs=("$RUNNER_TEMP"/wasmlock-action.*)
+          test "${#installs[@]}" -ge 1
+          for dir in "${installs[@]}"; do
+            # The glob skips dot files such as .package-lock.json: what is left are packages.
+            packages=("$dir"/node_modules/*)
+            test "${#packages[@]}" -eq 1
+            test "${packages[0]}" = "$dir/node_modules/wasmlock"
             test ! -d "$dir/node_modules/wasmlock/node_modules"
           done
       - name: Run the action on a drifted pin, which must fail the step
