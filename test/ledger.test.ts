@@ -118,3 +118,16 @@ function externalOwner(id: string): xdr.ScAddress {
   if (executable.type !== "contractExecutableExternalRef") throw new Error("unreachable");
   return executable.externalRef.executableOwner;
 }
+
+describe("decodeCodeEntryWithBytes", () => {
+  test("returns the hash and the code bytes, and rejects what is not a code entry", async () => {
+    const { decodeCodeEntryWithBytes, DecodeError } = await import("../src/ledger.ts");
+    const { codeEntryWithBytesXdr, syntheticHash, tagEntryXdr, syntheticContractId } = await import("./support/builders.ts");
+    const hash = syntheticHash("bytes");
+    const out = decodeCodeEntryWithBytes(codeEntryWithBytesXdr(hash, Uint8Array.from([1, 2, 3])));
+    expect(out.hash).toBe(hash);
+    expect([...out.code]).toEqual([1, 2, 3]);
+    expect(() => decodeCodeEntryWithBytes(tagEntryXdr(syntheticContractId("o"), "t", hash))).toThrow(DecodeError);
+    expect(() => decodeCodeEntryWithBytes("not xdr")).toThrow(DecodeError);
+  });
+});

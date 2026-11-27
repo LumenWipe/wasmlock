@@ -8,6 +8,7 @@ import {
   validateLockfile,
 } from "../src/lockfile.ts";
 import { isRecord } from "../src/json.ts";
+import { interfaceDigest, type Snapshot } from "../src/snapshot.ts";
 import { networkIdOf, NETWORK_PASSPHRASES } from "../src/network.ts";
 
 const FIXTURE = new URL("./fixtures/lockfile/canonical.json", import.meta.url);
@@ -213,14 +214,15 @@ describe("rejections", () => {
       "$.contracts[1].interface.snapshot.errors: is required",
       "$.contracts[1].interface.snapshot.events: is required",
     ]);
-    const dup = { functions: [{ name: "a" }, { name: "a" }], types: [], errors: [], events: [] };
+    const fa = { name: "a", inputs: [], outputs: [] };
+    const dup = { functions: [fa, fa], types: [], errors: [], events: [] };
     expect(
       issuesOf(variant((_, c) => (aqua(c)["interface"] = { ...base, snapshot: dup }))),
-    ).toEqual(['$.contracts[1].interface.snapshot.functions[1].name: duplicate name "a"']);
-    const unnamed = { functions: [{ inputs: [] }], types: [], errors: [], events: [] };
+    ).toEqual(['$.contracts[1].interface.snapshot.functions[1].name: duplicate function "a"']);
+    const unnamed = { functions: [{ inputs: [], outputs: [] }], types: [], errors: [], events: [] };
     expect(
       issuesOf(variant((_, c) => (aqua(c)["interface"] = { ...base, snapshot: unnamed }))),
-    ).toEqual(["$.contracts[1].interface.snapshot.functions[0]: must be a JSON object with a string name"]);
+    ).toEqual(["$.contracts[1].interface.snapshot.functions[0].name: is required"]);
   });
 
   test("uses: names must be valid and unique", () => {
@@ -275,5 +277,136 @@ describe("rejections", () => {
       aqua(c)["wasmHash"] = "zz";
     });
     expect(issuesOf(text)).toHaveLength(2);
+  });
+});
+
+describe("snapshot item shapes and the digest", () => {
+  const SNAP = "$.contracts[1].interface.snapshot";
+
+  /** Edits the router's snapshot and re-seals the digest, so only the shape is under test. */
+  function withSnapshot(edit: (snapshot: Record<string, Record<string, unknown>[]>) => void, reseal = true): string {
+    return variant((_, c) => {
+      const iface = aqua(c)["interface"] as { digest: string; snapshot: Record<string, Record<string, unknown>[]> };
+      edit(iface.snapshot);
+      if (reseal) iface.digest = interfaceDigest(iface.snapshot as unknown as Snapshot);
+    });
+  }
+  const first = (list: Record<string, unknown>[] | undefined): Record<string, unknown> => {
+    const item = list?.[0];
+    if (item === undefined) throw new Error("fixture lacks the item");
+    return item;
+  };
+
+  test("the committed snapshot is accepted and its digest verified", () => {
+    expect(issuesOf(withSnapshot(() => undefined))).toEqual([]);
+  });
+  test("a digest that does not match the snapshot is rejected, naming the expected one", () => {
+    const text = variant((_, c) => {
+      const iface = aqua(c)["interface"] as { digest: string };
+      iface.digest = `sha256:${"1".repeat(64)}`;
+    });
+    const [issue] = issuesOf(text);
+    expect(issue).toMatch(/^\$\.contracts\[1\]\.interface\.digest: does not match the snapshot: expected sha256:[0-9a-f]{64}$/);
+  });
+  test("any edit to the snapshot without re-sealing the digest is rejected", () => {
+    const text = withSnapshot((s) => {
+      first(s["functions"])["name"] = "renamed";
+    }, false);
+    expect(issuesOf(text)[0]).toContain("interface.digest: does not match the snapshot");
+  });
+  test("reordering items does not break the digest", () => {
+    const text = variant((_, c) => {
+      const iface = aqua(c)["interface"] as { snapshot: Record<string, unknown[]> };
+      iface.snapshot["functions"]?.reverse();
+    });
+    expect(issuesOf(text)).toEqual([]);
+  });
+  test("a function with a bad type string, a missing field or an unknown field is rejected with a precise path", () => {
+    expect(
+      issuesOf(withSnapshot((s) => {
+        first((first(s["functions"])["inputs"]) as Record<string, unknown>[])["type"] = "Vec<";
+      })),
+    ).toEqual([`${SNAP}.functions[0].inputs[0].type: is not a canonical type string`]);
+    expect(
+      issuesOf(withSnapshot((s) => {
+        delete first(s["functions"])["outputs"];
+      })),
+    ).toEqual([`${SNAP}.functions[0].outputs: is required`]);
+    expect(
+      issuesOf(withSnapshot((s) => {
+        first(s["functions"])["doc"] = "x";
+      })),
+    ).toEqual([`${SNAP}.functions[0].doc: is not a known field`]);
+  });
+  test("two outputs are rejected", () => {
+    expect(
+      issuesOf(withSnapshot((s) => {
+        first(s["functions"])["outputs"] = ["u32", "u32"];
+      })),
+    ).toEqual([`${SNAP}.functions[0].outputs: must hold at most one type`]);
+  });
+  test("a type needs a known kind and its own body", () => {
+    expect(
+      issuesOf(withSnapshot((s) => {
+        first(s["types"])["kind"] = "tuple";
+      })),
+    ).toEqual([`${SNAP}.types[0].kind: must be "struct", "union" or "enum"`]);
+    expect(
+      issuesOf(withSnapshot((s) => {
+        first(s["types"])["cases"] = [];
+      })),
+    ).toEqual([`${SNAP}.types[0].cases: is not a known field`]);
+  });
+  test("error codes must be unsigned 32-bit integers and case names unique", () => {
+    expect(
+      issuesOf(withSnapshot((s) => {
+        const cases = first(s["errors"])["cases"] as Record<string, unknown>[];
+        first(cases)["value"] = -1;
+      })),
+    ).toEqual([`${SNAP}.errors[0].cases[0].value: must be an unsigned 32-bit integer`]);
+    expect(
+      issuesOf(withSnapshot((s) => {
+        const cases = first(s["errors"])["cases"] as Record<string, unknown>[];
+        cases.push({ ...first(cases) });
+      })),
+    ).toEqual([`${SNAP}.errors[0].cases[1].name: duplicate case "Unauthorized"`]);
+  });
+  test("an event needs a valid data format and parameter location", () => {
+    expect(
+      issuesOf(withSnapshot((s) => {
+        first(s["events"])["dataFormat"] = "tuple";
+      })),
+    ).toEqual([`${SNAP}.events[0].dataFormat: must be "single-value", "vec" or "map"`]);
+    expect(
+      issuesOf(withSnapshot((s) => {
+        first(first(s["events"])["params"] as Record<string, unknown>[])["location"] = "body";
+      })),
+    ).toEqual([`${SNAP}.events[0].params[0].location: must be "topic" or "data"`]);
+  });
+  test("a name that is both a type and an error enum is rejected", () => {
+    expect(
+      issuesOf(withSnapshot((s) => {
+        first(s["errors"])["name"] = first(s["types"])["name"];
+      })),
+    ).toEqual([`${SNAP}.errors: "Route" is defined as both a type and an error enum`]);
+  });
+  test("a digest-only interface is still accepted", () => {
+    expect(issuesOf(variant((_, c) => (aqua(c)["interface"] = { digest: `sha256:${"0".repeat(64)}` })))).toEqual([]);
+  });
+});
+
+describe("imports", () => {
+  test("a pinned import list is read, sorted and kept", () => {
+    const text = variant((_, c) => {
+      aqua(c)["imports"] = [{ module: "x", name: "1" }, { module: "l", name: "_" }];
+    });
+    const entry = parseLockfile(text).contracts.find((c) => c.id === AQUARIUS);
+    expect(entry?.imports).toEqual([{ module: "l", name: "_" }, { module: "x", name: "1" }]);
+  });
+  test("duplicates and malformed entries are rejected", () => {
+    expect(issuesOf(variant((_, c) => (aqua(c)["imports"] = [{ module: "l", name: "_" }, { module: "l", name: "_" }])))).toEqual([
+      "$.contracts[1].imports[1]: duplicate import l._",
+    ]);
+    expect(issuesOf(variant((_, c) => (aqua(c)["imports"] = [{ module: "l" }])))).toEqual(["$.contracts[1].imports[0].name: is required"]);
   });
 });
