@@ -1,0 +1,4 @@
+{
+  "comment": "SPDX identifiers a package inlined into the bundle may carry. The build fails on any other license, so a new dependency forces a decision here, in a reviewed change.",
+  "allowed": ["0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT"]
+}
