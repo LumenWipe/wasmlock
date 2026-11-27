@@ -58,6 +58,13 @@ export function codeEntryXdr(hash: string): string {
   ).toXdr("base64");
 }
 
+/** A code entry that carries the given bytes as its code. */
+export function codeEntryWithBytesXdr(hash: string, code: Uint8Array): string {
+  return xdr.LedgerEntryData.contractCode(
+    new xdr.ContractCodeEntry({ ext: xdr.ContractCodeEntryExt.v0(), hash: Buffer.from(hash, "hex"), code }),
+  ).toXdr("base64");
+}
+
 export function rawEntry(key: string, entryXdr: string, lastModified: number, liveUntil: number): RawLedgerEntry {
   return { key, xdr: entryXdr, lastModifiedLedgerSeq: lastModified, liveUntilLedgerSeq: liveUntil };
 }
@@ -68,6 +75,9 @@ export const entryFor = {
   },
   code(hash: string, lastModified = 90, liveUntil = 5_000_000): RawLedgerEntry {
     return rawEntry(codeKey(hash), codeEntryXdr(hash), lastModified, liveUntil);
+  },
+  codeWithBytes(hash: string, code: Uint8Array, lastModified = 90, liveUntil = 5_000_000): RawLedgerEntry {
+    return rawEntry(codeKey(hash), codeEntryWithBytesXdr(hash, code), lastModified, liveUntil);
   },
   tag(owner: string, tag: string, hash: string, lastModified = 95, liveUntil = 5_000_000): RawLedgerEntry {
     return rawEntry(tagKey(owner, tag), tagEntryXdr(owner, tag, hash), lastModified, liveUntil);

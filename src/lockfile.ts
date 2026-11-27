@@ -1,6 +1,8 @@
-import { canonicalJson, findDuplicateKeys, isRecord, type JsonValue } from "./json.ts";
+import { canonicalJson, findDuplicateKeys, isRecord } from "./json.ts";
 import { isNetwork, NETWORK_PASSPHRASES, networkIdOf, type Network } from "./network.ts";
+import { interfaceDigest, SNAPSHOT_KEYS, type EnumCase, type ErrorItem, type EventItem, type EventParam, type FunctionItem, type Param, type Snapshot, type TypeItem, type UnionCase } from "./snapshot.ts";
 import { isContractAddress } from "./strkey.ts";
+import { isTypeString } from "./typestring.ts";
 
 export const LOCKFILE_VERSION = 1;
 export const LOCKFILE_NAME = "wasmlock.json";
@@ -27,21 +29,22 @@ export interface ExternalReach {
 
 export type Reach = WasmReach | ExternalReach;
 
-/** One named object of the normalized interface, such as a function or a type. */
-export type SnapshotItem = { readonly name: string } & { readonly [key: string]: JsonValue };
-
-/** The normalized contract spec. The item fields are fixed by the interface diff, not here. */
-export interface InterfaceSnapshot {
-  readonly functions: readonly SnapshotItem[];
-  readonly types: readonly SnapshotItem[];
-  readonly errors: readonly SnapshotItem[];
-  readonly events: readonly SnapshotItem[];
-}
+/** The normalized contract spec. The item shapes are documented in the README and in `snapshot.ts`. */
+export type InterfaceSnapshot = Snapshot;
 
 export interface InterfaceRecord {
-  /** `sha256:` plus 64 lowercase hex characters, over the normalized snapshot. */
+  /**
+   * `sha256:` plus 64 lowercase hex characters, over the canonical JSON of the snapshot. When the
+   * snapshot is present the validator recomputes it and rejects a file whose digest differs.
+   */
   readonly digest: string;
   readonly snapshot?: InterfaceSnapshot;
+}
+
+/** A host function a module imports. Informational: it says nothing about behavior. */
+export interface ImportEntry {
+  readonly module: string;
+  readonly name: string;
 }
 
 export interface MetaEntry {
@@ -63,6 +66,8 @@ export interface ContractEntry {
   readonly pinnedAt: number;
   readonly interface: InterfaceRecord;
   readonly meta?: readonly MetaEntry[];
+  /** The module's host imports when pinned, sorted by module then name. */
+  readonly imports?: readonly ImportEntry[];
   /** The functions the integrator calls. Absent means undeclared, not "none". */
   readonly uses?: readonly string[];
   /** Names of pending-upgrade rules to apply to this contract. */
@@ -96,8 +101,8 @@ export class LockfileError extends Error {
 
 const HEX_HASH = /^[0-9a-f]{64}$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
-const FUNCTION_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
-const SNAPSHOT_KEYS = ["functions", "types", "errors", "events"] as const;
+export const FUNCTION_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
+const U32_MAX = 4_294_967_295;
 
 class Collector {
   readonly issues: LockfileIssue[] = [];
@@ -183,13 +188,6 @@ class Collector {
   }
 }
 
-function isJsonValue(value: unknown): value is JsonValue {
-  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
-  if (typeof value === "number") return Number.isFinite(value);
-  if (Array.isArray(value)) return (value as unknown[]).every(isJsonValue);
-  return isRecord(value) && Object.values(value).every(isJsonValue);
-}
-
 function readReach(c: Collector, path: string, value: unknown): Reach | undefined {
   const obj = c.record(path, value);
   if (!obj) return undefined;
@@ -215,41 +213,190 @@ function readReach(c: Collector, path: string, value: unknown): Reach | undefine
   return { kind: "external", owner, tag, ownerEntry: { hash, lastModifiedLedger: ledger } };
 }
 
+function u32(c: Collector, path: string, value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= U32_MAX) return value;
+  if (value === undefined) return undefined;
+  c.add(path, "must be an unsigned 32-bit integer");
+  return undefined;
+}
+
+function typeText(c: Collector, path: string, value: unknown): string | undefined {
+  const text = c.string(path, value);
+  if (text === undefined) return undefined;
+  if (!isTypeString(text)) {
+    c.add(path, "is not a canonical type string");
+    return undefined;
+  }
+  return text;
+}
+
+/** A list of items read by `read`, with names that must be unique. Undefined if any item is bad. */
+function readList<T extends { readonly name: string }>(
+  c: Collector,
+  path: string,
+  value: unknown,
+  what: string,
+  read: (itemPath: string, item: Record<string, unknown>) => T | undefined,
+): T[] | undefined {
+  const items = c.array(path, value);
+  if (!items) return undefined;
+  const issuesBefore = c.issues.length;
+  const names = new Set<string>();
+  const out: T[] = [];
+  items.forEach((item, index) => {
+    const itemPath = `${path}[${String(index)}]`;
+    const obj = c.record(itemPath, item);
+    const entry = obj === undefined ? undefined : read(itemPath, obj);
+    if (entry === undefined) return;
+    if (names.has(entry.name)) c.add(`${itemPath}.name`, `duplicate ${what} "${entry.name}"`);
+    names.add(entry.name);
+    out.push(entry);
+  });
+  return c.issues.length === issuesBefore ? out : undefined;
+}
+
+function readParams(c: Collector, path: string, value: unknown, what: string): Param[] | undefined {
+  return readList(c, path, value, what, (itemPath, obj) => {
+    c.keys(itemPath, obj, ["name", "type"], []);
+    const name = c.nonEmptyString(`${itemPath}.name`, obj["name"]);
+    const type = typeText(c, `${itemPath}.type`, obj["type"]);
+    return name === undefined || type === undefined ? undefined : { name, type };
+  });
+}
+
+function readEnumCases(c: Collector, path: string, value: unknown): EnumCase[] | undefined {
+  return readList(c, path, value, "case", (itemPath, obj) => {
+    c.keys(itemPath, obj, ["name", "value"], []);
+    const name = c.nonEmptyString(`${itemPath}.name`, obj["name"]);
+    const code = u32(c, `${itemPath}.value`, obj["value"]);
+    return name === undefined || code === undefined ? undefined : { name, value: code };
+  });
+}
+
+function readLib(c: Collector, path: string, obj: Record<string, unknown>): { readonly lib?: string } | undefined {
+  if (!Object.hasOwn(obj, "lib")) return {};
+  const lib = c.nonEmptyString(`${path}.lib`, obj["lib"]);
+  return lib === undefined ? undefined : { lib };
+}
+
+function readFunction(c: Collector, path: string, obj: Record<string, unknown>): FunctionItem | undefined {
+  c.keys(path, obj, ["name", "inputs", "outputs"], []);
+  const name = c.nonEmptyString(`${path}.name`, obj["name"]);
+  const inputs = readParams(c, `${path}.inputs`, obj["inputs"], "argument");
+  const outputs = c.array(`${path}.outputs`, obj["outputs"]);
+  const outTypes: string[] = [];
+  let outputsOk = outputs !== undefined;
+  outputs?.forEach((out, index) => {
+    const type = typeText(c, `${path}.outputs[${String(index)}]`, out);
+    if (type === undefined) outputsOk = false;
+    else outTypes.push(type);
+  });
+  if (outputs !== undefined && outputs.length > 1) {
+    c.add(`${path}.outputs`, "must hold at most one type");
+    outputsOk = false;
+  }
+  if (name === undefined || inputs === undefined || !outputsOk) return undefined;
+  return { name, inputs, outputs: outTypes };
+}
+
+function readType(c: Collector, path: string, obj: Record<string, unknown>): TypeItem | undefined {
+  const kind = obj["kind"];
+  if (kind !== "struct" && kind !== "union" && kind !== "enum") {
+    c.add(`${path}.kind`, 'must be "struct", "union" or "enum"');
+    return undefined;
+  }
+  const body = kind === "struct" ? "fields" : "cases";
+  c.keys(path, obj, ["name", "kind", body], ["lib"]);
+  const name = c.nonEmptyString(`${path}.name`, obj["name"]);
+  const lib = readLib(c, path, obj);
+  if (kind === "struct") {
+    const fields = readParams(c, `${path}.fields`, obj["fields"], "field");
+    if (name === undefined || lib === undefined || fields === undefined) return undefined;
+    return { name, kind, ...lib, fields };
+  }
+  if (kind === "enum") {
+    const cases = readEnumCases(c, `${path}.cases`, obj["cases"]);
+    if (name === undefined || lib === undefined || cases === undefined) return undefined;
+    return { name, kind, ...lib, cases };
+  }
+  const cases = readList<UnionCase>(c, `${path}.cases`, obj["cases"], "case", (casePath, item) => {
+    c.keys(casePath, item, ["name", "types"], []);
+    const caseName = c.nonEmptyString(`${casePath}.name`, item["name"]);
+    const list = c.array(`${casePath}.types`, item["types"]);
+    const types: string[] = [];
+    let ok = list !== undefined;
+    list?.forEach((entry, index) => {
+      const type = typeText(c, `${casePath}.types[${String(index)}]`, entry);
+      if (type === undefined) ok = false;
+      else types.push(type);
+    });
+    return caseName === undefined || !ok ? undefined : { name: caseName, types };
+  });
+  if (name === undefined || lib === undefined || cases === undefined) return undefined;
+  return { name, kind, ...lib, cases };
+}
+
+function readError(c: Collector, path: string, obj: Record<string, unknown>): ErrorItem | undefined {
+  c.keys(path, obj, ["name", "cases"], ["lib"]);
+  const name = c.nonEmptyString(`${path}.name`, obj["name"]);
+  const lib = readLib(c, path, obj);
+  const cases = readEnumCases(c, `${path}.cases`, obj["cases"]);
+  if (name === undefined || lib === undefined || cases === undefined) return undefined;
+  return { name, ...lib, cases };
+}
+
+function readEvent(c: Collector, path: string, obj: Record<string, unknown>): EventItem | undefined {
+  c.keys(path, obj, ["name", "prefixTopics", "dataFormat", "params"], ["lib"]);
+  const name = c.nonEmptyString(`${path}.name`, obj["name"]);
+  const lib = readLib(c, path, obj);
+  const topics = c.array(`${path}.prefixTopics`, obj["prefixTopics"]);
+  const prefixTopics: string[] = [];
+  let topicsOk = topics !== undefined;
+  topics?.forEach((topic, index) => {
+    const text = c.string(`${path}.prefixTopics[${String(index)}]`, topic);
+    if (text === undefined) topicsOk = false;
+    else prefixTopics.push(text);
+  });
+  const format = obj["dataFormat"];
+  const formatOk = format === "single-value" || format === "vec" || format === "map";
+  if (!formatOk && Object.hasOwn(obj, "dataFormat")) c.add(`${path}.dataFormat`, 'must be "single-value", "vec" or "map"');
+  const params = readList<EventParam>(c, `${path}.params`, obj["params"], "parameter", (paramPath, item) => {
+    c.keys(paramPath, item, ["name", "type", "location"], []);
+    const paramName = c.nonEmptyString(`${paramPath}.name`, item["name"]);
+    const type = typeText(c, `${paramPath}.type`, item["type"]);
+    const location = item["location"];
+    const locationOk = location === "topic" || location === "data";
+    if (!locationOk && Object.hasOwn(item, "location")) c.add(`${paramPath}.location`, 'must be "topic" or "data"');
+    if (paramName === undefined || type === undefined || !locationOk) return undefined;
+    return { name: paramName, type, location };
+  });
+  if (
+    name === undefined ||
+    lib === undefined ||
+    !topicsOk ||
+    !formatOk ||
+    params === undefined
+  ) {
+    return undefined;
+  }
+  return { name, ...lib, prefixTopics, dataFormat: format, params };
+}
+
 function readSnapshot(c: Collector, path: string, value: unknown): InterfaceSnapshot | undefined {
   const obj = c.record(path, value);
   if (!obj) return undefined;
   c.keys(path, obj, SNAPSHOT_KEYS, []);
-  const lists: Record<(typeof SNAPSHOT_KEYS)[number], SnapshotItem[]> = {
-    functions: [],
-    types: [],
-    errors: [],
-    events: [],
-  };
-  let ok = true;
-  for (const key of SNAPSHOT_KEYS) {
-    if (!Object.hasOwn(obj, key)) {
-      ok = false;
-      continue;
-    }
-    const items = c.array(`${path}.${key}`, obj[key]);
-    if (!items) {
-      ok = false;
-      continue;
-    }
-    const names = new Set<string>();
-    items.forEach((item, index) => {
-      const itemPath = `${path}.${key}[${String(index)}]`;
-      if (!isJsonValue(item) || !isRecord(item) || typeof item["name"] !== "string") {
-        c.add(itemPath, "must be a JSON object with a string name");
-        ok = false;
-        return;
-      }
-      if (names.has(item["name"])) c.add(`${itemPath}.name`, `duplicate name "${item["name"]}"`);
-      names.add(item["name"]);
-      lists[key].push(item as SnapshotItem);
-    });
+  const functions = readList(c, `${path}.functions`, obj["functions"], "function", (p, o) => readFunction(c, p, o));
+  const types = readList(c, `${path}.types`, obj["types"], "type", (p, o) => readType(c, p, o));
+  const errors = readList(c, `${path}.errors`, obj["errors"], "error enum", (p, o) => readError(c, p, o));
+  const events = readList(c, `${path}.events`, obj["events"], "event", (p, o) => readEvent(c, p, o));
+  if (functions === undefined || types === undefined || errors === undefined || events === undefined) return undefined;
+  const clash = types.find((item) => errors.some((error) => error.name === item.name));
+  if (clash !== undefined) {
+    c.add(`${path}.errors`, `"${clash.name}" is defined as both a type and an error enum`);
+    return undefined;
   }
-  return ok ? lists : undefined;
+  return { functions, types, errors, events };
 }
 
 function readInterface(c: Collector, path: string, value: unknown): InterfaceRecord | undefined {
@@ -265,7 +412,34 @@ function readInterface(c: Collector, path: string, value: unknown): InterfaceRec
     : undefined;
   if (digest === undefined || !DIGEST.test(digest)) return undefined;
   if (Object.hasOwn(obj, "snapshot") && snapshot === undefined) return undefined;
-  return snapshot ? { digest, snapshot } : { digest };
+  if (snapshot === undefined) return { digest };
+  const expected = interfaceDigest(snapshot);
+  if (digest !== expected) {
+    c.add(`${path}.digest`, `does not match the snapshot: expected ${expected}`);
+    return undefined;
+  }
+  return { digest, snapshot };
+}
+
+function readImports(c: Collector, path: string, value: unknown): readonly ImportEntry[] | undefined {
+  const items = c.array(path, value);
+  if (!items) return undefined;
+  const seen = new Set<string>();
+  const out: ImportEntry[] = [];
+  items.forEach((item, index) => {
+    const itemPath = `${path}[${String(index)}]`;
+    const obj = c.record(itemPath, item);
+    if (!obj) return;
+    c.keys(itemPath, obj, ["module", "name"], []);
+    const module = c.string(`${itemPath}.module`, obj["module"]);
+    const name = c.string(`${itemPath}.name`, obj["name"]);
+    if (module === undefined || name === undefined) return;
+    const id = JSON.stringify([module, name]);
+    if (seen.has(id)) c.add(itemPath, `duplicate import ${module}.${name}`);
+    seen.add(id);
+    out.push({ module, name });
+  });
+  return out.sort((a, b) => (a.module < b.module ? -1 : a.module > b.module ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 function readNames(
@@ -320,7 +494,7 @@ function readContract(c: Collector, path: string, value: unknown): ContractEntry
     path,
     obj,
     ["id", "reach", "wasmHash", "codeLedgerHint", "instanceLedgerHint", "pinnedAt", "interface"],
-    ["label", "meta", "uses", "pending"],
+    ["label", "meta", "imports", "uses", "pending"],
   );
   const id = c.contractId(`${path}.id`, obj["id"]);
   const label = Object.hasOwn(obj, "label") ? c.nonEmptyString(`${path}.label`, obj["label"]) : undefined;
@@ -331,6 +505,7 @@ function readContract(c: Collector, path: string, value: unknown): ContractEntry
   const pinnedAt = c.positiveInt(`${path}.pinnedAt`, obj["pinnedAt"]);
   const iface = readInterface(c, `${path}.interface`, obj["interface"]);
   const meta = Object.hasOwn(obj, "meta") ? readMeta(c, `${path}.meta`, obj["meta"]) : undefined;
+  const imports = Object.hasOwn(obj, "imports") ? readImports(c, `${path}.imports`, obj["imports"]) : undefined;
   const uses = Object.hasOwn(obj, "uses")
     ? readNames(c, `${path}.uses`, obj["uses"], FUNCTION_NAME, "function name")
     : undefined;
@@ -362,6 +537,7 @@ function readContract(c: Collector, path: string, value: unknown): ContractEntry
     pinnedAt,
     interface: iface,
     ...(meta !== undefined && { meta }),
+    ...(imports !== undefined && { imports }),
     ...(uses !== undefined && { uses }),
     ...(pending !== undefined && { pending }),
   };

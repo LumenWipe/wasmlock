@@ -5,7 +5,7 @@
       "id": "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4",
       "instanceLedgerHint": 64950000,
       "interface": {
-        "digest": "sha256:fb63edd1ab59f254186896b21b2d39e5ff85c997fba96c467fbfb4a20cabad78"
+        "digest": "sha256:ef941dcf91c61fcee9c20f95c08f779b503ec1da55b93aea351d367c3ee8215c"
       },
       "label": "synthetic-external",
       "pinnedAt": 65100000,
@@ -23,9 +23,19 @@
     {
       "codeLedgerHint": 64000000,
       "id": "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK",
+      "imports": [
+        {
+          "module": "l",
+          "name": "_"
+        },
+        {
+          "module": "x",
+          "name": "1"
+        }
+      ],
       "instanceLedgerHint": 64500000,
       "interface": {
-        "digest": "sha256:fb63edd1ab59f254186896b21b2d39e5ff85c997fba96c467fbfb4a20cabad78",
+        "digest": "sha256:ef941dcf91c61fcee9c20f95c08f779b503ec1da55b93aea351d367c3ee8215c",
         "snapshot": {
           "errors": [
             {
@@ -40,11 +50,16 @@
           ],
           "events": [
             {
-              "data": [
-                "u128"
-              ],
+              "dataFormat": "single-value",
               "name": "swap",
-              "topics": [
+              "params": [
+                {
+                  "location": "data",
+                  "name": "amount",
+                  "type": "u128"
+                }
+              ],
+              "prefixTopics": [
                 "swap"
               ]
             }

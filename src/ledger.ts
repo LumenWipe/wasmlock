@@ -107,3 +107,13 @@ export function decodeCodeEntry(entryXdr: string): string {
   if (data.type !== "contractCode") throw new DecodeError("the code entry is not contract code");
   return hex(data.contractCode.hash.toBytes());
 }
+
+/**
+ * The hash and the code bytes of a code entry. Only `diff` calls this: it reads the interface out
+ * of the live code. `check` keeps to {@link decodeCodeEntry} and never touches the bytes.
+ */
+export function decodeCodeEntryWithBytes(entryXdr: string): { readonly hash: string; readonly code: Uint8Array } {
+  const data = decodeEntryData(entryXdr);
+  if (data.type !== "contractCode") throw new DecodeError("the code entry is not contract code");
+  return { hash: hex(data.contractCode.hash.toBytes()), code: data.contractCode.code };
+}
