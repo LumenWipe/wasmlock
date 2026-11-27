@@ -68,6 +68,20 @@ jobs:
           node test/support/replay-run.ts test/fixtures/rpc/diff-upgrades.json -- diff CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4 --lockfile test/fixtures/lockfile/diff-soroswap.json --format json
           code=$?
           test "$code" -eq 1
+      - name: Update against recorded upgrades, offline (a dry run writes nothing and exits 0)
+        run: |
+          cp test/fixtures/lockfile/diff-soroswap.json "$RUNNER_TEMP/dry.json"
+          node test/support/replay-run.ts test/fixtures/rpc/diff-upgrades.json test/fixtures/rpc/upgrade-events.json -- update --dry-run --lockfile "$RUNNER_TEMP/dry.json" --report-dir "$RUNNER_TEMP/dry-report"
+          cmp "$RUNNER_TEMP/dry.json" test/fixtures/lockfile/diff-soroswap.json
+          test ! -e "$RUNNER_TEMP/dry-report"
+      - name: Update against recorded upgrades, offline (rewrites the pin and leaves a valid lockfile)
+        run: |
+          cp test/fixtures/lockfile/diff-soroswap.json "$RUNNER_TEMP/pins.json"
+          node test/support/replay-run.ts test/fixtures/rpc/diff-upgrades.json test/fixtures/rpc/upgrade-events.json -- update --lockfile "$RUNNER_TEMP/pins.json" --report-dir "$RUNNER_TEMP/report"
+          node dist/cli.js validate "$RUNNER_TEMP/pins.json"
+          cmp "$RUNNER_TEMP/pins.json" test/fixtures/lockfile/update-soroswap.golden.json
+          test -s "$RUNNER_TEMP/report/report.md"
+          test -s "$RUNNER_TEMP/report/report.json"
       - name: A broken lockfile exits 4
         run: |
           set +e

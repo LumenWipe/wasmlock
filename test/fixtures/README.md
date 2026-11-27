@@ -64,3 +64,44 @@ upgraded hashes are rebuilt to carry the stripped Wasm as their code, which `rpc
 the entry bytes are therefore not the contracts' real code. Everything the tests assert about the
 two upgrades (function and type changes, codes, the new event, meta, imports) comes from the real
 spec and meta sections.
+
+## Upgrade fixtures
+
+`rpc/upgrade-events.json` holds real JSON-RPC request and response pairs from public mainnet
+(`https://mainnet.sorobanrpc.com`), read-only, recorded on 2026-11-27 (see its `recordedAt`). The
+public provider retains about 7 days, so these two upgrades leave the retained window in early
+December and cannot be recorded again after that. The pairs are:
+
+- `getHealth`: the retained range at record time (oldest ledger 65573888, latest 65694847).
+- `getEvents` for the Aquarius router (`CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK`)
+  and the Soroswap aggregator (`CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4`), with
+  the `system` filter and the `executable_update` topic: one event each, the router's at ledger
+  65663788 and the aggregator's at ledger 65628395, as the provider sent them.
+- `getTransaction` for the two transactions that carry those events
+  (`0169293062a1177282f3ddd8ea3ad7f8418bb3404b54a5b1bbe870c7ffaef3ae` and
+  `a63e8e58a88623b4a22a0a4cab19c1514ebcc0d28702f04e384bc615e634ad33`). The router's was sent by a
+  2 of 3 multisig account and invokes a batcher contract; the aggregator's is a direct `upgrade`
+  call from a single key account.
+- `getLedgerEntries` for the account entry of each transaction source, read on the recording date,
+  not at the upgrade ledger.
+
+Elided to keep the file small (14.5 KB), listed under `elided`: in each transaction the result
+meta, the diagnostic events and the event lists (`resultMetaXdr`, `diagnosticEventsXdr`, `events`),
+which the tool does not decode. The envelope and the result are intact, and the tool checks that
+the envelope hashes to the transaction hash. Nothing was changed otherwise.
+
+`scripts/record-upgrades.ts` records the same kind of file again while the upgrades are still
+retained. It calls `getHealth`, `getEvents`, `getTransaction` and `getLedgerEntries` and nothing
+else, and writes the events and transactions identically; it also elides event pages that hold no
+event, and its output repeats `getHealth` and orders the exchanges by contract.
+
+The replay server answers `getEvents` from these pairs (by contract and start ledger, paged by
+cursor, refusing a start before the recorded oldest ledger as a node does), `getTransaction` by
+hash and `getHealth` as recorded. `lockfile/update-soroswap.golden.json` is the lockfile that
+`wasmlock update` writes for `lockfile/diff-soroswap.json` against `rpc/diff-upgrades.json` and
+`rpc/upgrade-events.json`; its ledger hints are the real ledger stamps of the entries and its
+`pinnedAt` is the latest ledger of the replay data.
+
+Synthetic cases (a chain of upgrades, no event found, pagination, the page cap, a repointed external
+tag, a contract address among the authorization entries, hostile sizes) are built in the tests with
+`test/support/tx.ts` and `test/support/fake.ts` and are labelled synthetic where they appear.
