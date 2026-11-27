@@ -33,6 +33,7 @@ const packageJson = JSON.parse(read("package.json")) as { version: string; files
 const WORKFLOWS: readonly string[] = [
   "action.yml",
   ".github/workflows/ci.yml",
+  ".github/workflows/release.yml",
   ...readdirSync(join(ROOT, "examples"))
     .filter((name) => name.endsWith(".yml"))
     .map((name) => `examples/${name}`),
@@ -207,13 +208,10 @@ describe("action.yml", () => {
     expect(action.runs.steps.some((step) => step.id === "run")).toBe(true);
   });
 
-  test("the inputs and outputs the README names exist, and every one is documented", () => {
-    const readme = read("README.md");
-    const section = readme.slice(readme.indexOf("\n## Action"));
-    const inputs = documented(section, "Inputs");
-    const outputs = documented(section, "Outputs");
-    expect(inputs.sort()).toEqual(Object.keys(action.inputs).sort());
-    expect(outputs.sort()).toEqual(Object.keys(action.outputs).sort());
+  test("the inputs and outputs docs/action.md names exist, and every one is documented", () => {
+    const doc = read("docs/action.md");
+    expect(documented(doc, "Inputs").sort()).toEqual(Object.keys(action.inputs).sort());
+    expect(documented(doc, "Outputs").sort()).toEqual(Object.keys(action.outputs).sort());
   });
 
   test("the published package does not ship the action or the examples", () => {
@@ -221,12 +219,13 @@ describe("action.yml", () => {
   });
 });
 
-/** The first column of the markdown table under a `### <title>` heading of the README. */
-function documented(section: string, title: string): string[] {
-  const start = section.indexOf(`### ${title}`);
+/** The first column of the markdown table under a `## <title>` heading of a document. */
+function documented(doc: string, title: string): string[] {
+  const heading = `\n## ${title}\n`;
+  const start = doc.indexOf(heading);
   expect(start).toBeGreaterThan(-1);
-  const rest = section.slice(start + title.length + 4);
-  const end = rest.indexOf("\n### ");
+  const rest = doc.slice(start + heading.length);
+  const end = rest.indexOf("\n## ");
   const block = end === -1 ? rest : rest.slice(0, end);
   return block.split("\n").flatMap((line) => {
     const match = /^\| `([a-z-]+)` \|/.exec(line);

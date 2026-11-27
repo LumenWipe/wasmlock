@@ -2,16 +2,16 @@ name: wasmlock propose
 
 # Opens one pull request per pinned contract that drifted, with the re-pin, and one issue per
 # contract with a pending upgrade, once a day and on demand. It never merges anything: a person
-# decides. See "Propose mode" in the README for what it does when it finds a pull request it opened
-# before, one that was closed, and one a person pushed to.
+# decides. See docs/action.md ("Propose mode") for what it does when it finds a pull request it
+# opened before, one that was closed, and one a person pushed to.
 #
 # Pin an action to a full commit SHA, as the two below are. A tag can be moved to other code; a
 # SHA cannot. Replace the SHA and the version comment of wasmlock with the release you choose.
 #
-# The token. Pull requests created with the default GITHUB_TOKEN do not start other workflows (and
-# the runs they would start wait for approval), so the checks of your repository would not run on
-# them. Pass the token of a GitHub App or a personal access token from a secret, as below, and allow
-# Actions to create pull requests in the settings of the repository.
+# The token. Pull requests created with the default GITHUB_TOKEN do not start other workflows, so
+# the checks of your repository would not run on them. Pass the token of a GitHub App or a
+# personal access token from a secret, as below, and allow Actions to create pull requests in the
+# settings of the repository.
 
 on:
   schedule:
