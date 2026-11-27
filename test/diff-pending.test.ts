@@ -9,7 +9,7 @@ import { codeKey } from "../src/ledger.ts";
 import { parseLockfile, type ContractEntry, type Lockfile } from "../src/lockfile.ts";
 import { parseRules } from "../src/rules.ts";
 import { snapshotFromWasm } from "../src/spec.ts";
-import { entryFor, hashVal, stored, syntheticContractId, syntheticHash, u64Val, variantKey, wasmExecutable } from "./support/builders.ts";
+import { codeEntryWithBytesXdr, entryFor, hashVal, rawEntry, stored, syntheticContractId, syntheticHash, u64Val, variantKey, wasmExecutable } from "./support/builders.ts";
 import { FakeLedger } from "./support/fake.ts";
 import { failure } from "./support/failure.ts";
 import { AQUARIUS_ROUTER, entriesOf, lockfileOf, pendingLedger, pin, ROUTER_HASH, ROUTER_HASH_BEFORE, SOROSWAP_AGGREGATOR } from "./support/fixtures.ts";
@@ -213,6 +213,15 @@ describe("synthetic pending upgrades", () => {
     const report = reportOf(await diffPending(lockfile, id, ledger, undefined, rules));
     expect(report.exitCode).toBe(3);
     expect(report.reasons.join(" ")).toContain("the candidate code cannot be read");
+  });
+
+  test("a code entry that holds another hash than its key is exit 3", async () => {
+    const id = syntheticContractId("wrong-hash");
+    const { lockfile, ledger } = setup(id, queuedA(), {}, null);
+    const liar = rawEntry(codeKey(next), codeEntryWithBytesXdr(other, candidateWasm), 90, 5_000_000);
+    const report = reportOf(await diffPending(lockfile, id, new FakeLedger([...ledger.pool.values(), liar], { closeTime: 100 }), undefined, rules));
+    expect(report.exitCode).toBe(3);
+    expect(report.reasons.join(" ")).toContain("another hash than its key");
   });
 
   test("a rule that fires without naming a candidate has no code to diff", async () => {

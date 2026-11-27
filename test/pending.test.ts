@@ -422,6 +422,22 @@ describe("hostile instance storage", () => {
   });
 });
 
+describe("storage of 50,000 entries", () => {
+  test("is matched with one Map lookup per key: no scan, no copy per entry", async () => {
+    const id = syntheticContractId("huge");
+    const live = syntheticHash("live huge");
+    const storage: xdr.ScMapEntry[] = [];
+    for (let i = 0; i < 50_000; i++) storage.push(stored(xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Item"), xdr.ScVal.scvU32(i)]), xdr.ScVal.scvU32(i)));
+    storage.push(stored(variantKey("FutureWASM"), hashVal(syntheticHash("next huge"))), stored(variantKey("UpgradeDeadline"), u64Val(10n)));
+    const ledger = new FakeLedger([entryFor.instance(id, wasmExecutable(live), 100, 5_000_000, storage), entryFor.code(live)], { closeTime: 5 });
+    const started = performance.now();
+    const result = only(await checkLockfile(lockfileOf([pin(id, live, { pending: TIMELOCK })]), ledger));
+    const elapsed = performance.now() - started;
+    expect(result.status).toBe("pending");
+    expect(elapsed).toBeLessThan(2_000);
+  });
+});
+
 describe("formatDuration", () => {
   test("the two largest units", () => {
     expect(formatDuration(259_160)).toBe("2 days 23 hours");
