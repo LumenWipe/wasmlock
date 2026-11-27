@@ -1,0 +1,896 @@
+{
+  "contracts": [
+    {
+      "codeLedgerHint": 65628319,
+      "id": "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4",
+      "imports": [
+        {
+          "module": "a",
+          "name": "0"
+        },
+        {
+          "module": "a",
+          "name": "3"
+        },
+        {
+          "module": "b",
+          "name": "8"
+        },
+        {
+          "module": "b",
+          "name": "j"
+        },
+        {
+          "module": "b",
+          "name": "m"
+        },
+        {
+          "module": "d",
+          "name": "_"
+        },
+        {
+          "module": "i",
+          "name": "0"
+        },
+        {
+          "module": "i",
+          "name": "3"
+        },
+        {
+          "module": "i",
+          "name": "4"
+        },
+        {
+          "module": "i",
+          "name": "5"
+        },
+        {
+          "module": "i",
+          "name": "6"
+        },
+        {
+          "module": "i",
+          "name": "7"
+        },
+        {
+          "module": "i",
+          "name": "8"
+        },
+        {
+          "module": "i",
+          "name": "9"
+        },
+        {
+          "module": "i",
+          "name": "_"
+        },
+        {
+          "module": "l",
+          "name": "0"
+        },
+        {
+          "module": "l",
+          "name": "1"
+        },
+        {
+          "module": "l",
+          "name": "6"
+        },
+        {
+          "module": "l",
+          "name": "8"
+        },
+        {
+          "module": "l",
+          "name": "_"
+        },
+        {
+          "module": "m",
+          "name": "1"
+        },
+        {
+          "module": "m",
+          "name": "4"
+        },
+        {
+          "module": "m",
+          "name": "9"
+        },
+        {
+          "module": "m",
+          "name": "a"
+        },
+        {
+          "module": "v",
+          "name": "1"
+        },
+        {
+          "module": "v",
+          "name": "3"
+        },
+        {
+          "module": "v",
+          "name": "4"
+        },
+        {
+          "module": "v",
+          "name": "6"
+        },
+        {
+          "module": "v",
+          "name": "8"
+        },
+        {
+          "module": "v",
+          "name": "9"
+        },
+        {
+          "module": "v",
+          "name": "_"
+        },
+        {
+          "module": "v",
+          "name": "d"
+        },
+        {
+          "module": "v",
+          "name": "g"
+        },
+        {
+          "module": "v",
+          "name": "h"
+        },
+        {
+          "module": "x",
+          "name": "0"
+        },
+        {
+          "module": "x",
+          "name": "1"
+        },
+        {
+          "module": "x",
+          "name": "3"
+        },
+        {
+          "module": "x",
+          "name": "4"
+        },
+        {
+          "module": "x",
+          "name": "5"
+        },
+        {
+          "module": "x",
+          "name": "7"
+        }
+      ],
+      "instanceLedgerHint": 65628395,
+      "interface": {
+        "digest": "sha256:1721e852ae7b181cc0bad7ff418311c49c9bea7562afe3587e8faea04de0d649",
+        "snapshot": {
+          "errors": [
+            {
+              "cases": [
+                {
+                  "name": "Paused",
+                  "value": 1
+                },
+                {
+                  "name": "InvalidAmount",
+                  "value": 2
+                },
+                {
+                  "name": "SameToken",
+                  "value": 3
+                },
+                {
+                  "name": "PartnerBpsOutOfRange",
+                  "value": 4
+                },
+                {
+                  "name": "BadRoute",
+                  "value": 5
+                },
+                {
+                  "name": "AllowanceLeft",
+                  "value": 6
+                },
+                {
+                  "name": "InsufficientOutput",
+                  "value": 7
+                },
+                {
+                  "name": "InsufficientInput",
+                  "value": 8
+                },
+                {
+                  "name": "NoPendingAdmin",
+                  "value": 9
+                },
+                {
+                  "name": "BpsOutOfRange",
+                  "value": 10
+                },
+                {
+                  "name": "PartnerIdTooLong",
+                  "value": 11
+                },
+                {
+                  "name": "NotInitialized",
+                  "value": 12
+                },
+                {
+                  "name": "ExcessiveInput",
+                  "value": 13
+                }
+              ],
+              "name": "AggregatorError"
+            }
+          ],
+          "events": [
+            {
+              "dataFormat": "map",
+              "name": "AdminAccept",
+              "params": [
+                {
+                  "location": "data",
+                  "name": "admin",
+                  "type": "address"
+                }
+              ],
+              "prefixTopics": [
+                "admin_accept"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "AdminTransfer",
+              "params": [
+                {
+                  "location": "data",
+                  "name": "pend_admin",
+                  "type": "address"
+                }
+              ],
+              "prefixTopics": [
+                "admin_transfer"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "FeesSet",
+              "params": [
+                {
+                  "location": "data",
+                  "name": "protocol_bps",
+                  "type": "u32"
+                },
+                {
+                  "location": "data",
+                  "name": "min_partner_bps",
+                  "type": "u32"
+                }
+              ],
+              "prefixTopics": [
+                "fees_set"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "PausedSet",
+              "params": [
+                {
+                  "location": "data",
+                  "name": "paused",
+                  "type": "bool"
+                }
+              ],
+              "prefixTopics": [
+                "paused_set"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "RoutersSet",
+              "params": [
+                {
+                  "location": "data",
+                  "name": "soroswap_router",
+                  "type": "address"
+                },
+                {
+                  "location": "data",
+                  "name": "aqua_router",
+                  "type": "address"
+                }
+              ],
+              "prefixTopics": [
+                "routers_set"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "Surplus",
+              "params": [
+                {
+                  "location": "topic",
+                  "name": "token",
+                  "type": "address"
+                },
+                {
+                  "location": "data",
+                  "name": "amount",
+                  "type": "i128"
+                }
+              ],
+              "prefixTopics": [
+                "surplus"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "Swap",
+              "params": [
+                {
+                  "location": "topic",
+                  "name": "token_in",
+                  "type": "address"
+                },
+                {
+                  "location": "topic",
+                  "name": "token_out",
+                  "type": "address"
+                },
+                {
+                  "location": "topic",
+                  "name": "user",
+                  "type": "address"
+                },
+                {
+                  "location": "data",
+                  "name": "amount_in",
+                  "type": "i128"
+                },
+                {
+                  "location": "data",
+                  "name": "amount_out",
+                  "type": "i128"
+                },
+                {
+                  "location": "data",
+                  "name": "fee",
+                  "type": "i128"
+                },
+                {
+                  "location": "data",
+                  "name": "partner",
+                  "type": "Option<symbol>"
+                }
+              ],
+              "prefixTopics": [
+                "swap"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "Swept",
+              "params": [
+                {
+                  "location": "topic",
+                  "name": "token",
+                  "type": "address"
+                },
+                {
+                  "location": "data",
+                  "name": "amount",
+                  "type": "i128"
+                }
+              ],
+              "prefixTopics": [
+                "swept"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "TreasurySet",
+              "params": [
+                {
+                  "location": "data",
+                  "name": "treasury",
+                  "type": "address"
+                }
+              ],
+              "prefixTopics": [
+                "treasury_set"
+              ]
+            },
+            {
+              "dataFormat": "map",
+              "name": "Upgraded",
+              "params": [
+                {
+                  "location": "data",
+                  "name": "wasm_hash",
+                  "type": "BytesN<32>"
+                }
+              ],
+              "prefixTopics": [
+                "upgraded"
+              ]
+            }
+          ],
+          "functions": [
+            {
+              "inputs": [
+                {
+                  "name": "admin",
+                  "type": "address"
+                },
+                {
+                  "name": "treasury",
+                  "type": "address"
+                },
+                {
+                  "name": "protocol_bps",
+                  "type": "u32"
+                },
+                {
+                  "name": "min_partner_bps",
+                  "type": "u32"
+                },
+                {
+                  "name": "soroswap_router",
+                  "type": "address"
+                },
+                {
+                  "name": "aqua_router",
+                  "type": "address"
+                }
+              ],
+              "name": "__constructor",
+              "outputs": []
+            },
+            {
+              "inputs": [],
+              "name": "accept_admin",
+              "outputs": []
+            },
+            {
+              "inputs": [],
+              "name": "config",
+              "outputs": [
+                "Config"
+              ]
+            },
+            {
+              "inputs": [],
+              "name": "pause",
+              "outputs": []
+            },
+            {
+              "inputs": [
+                {
+                  "name": "protocol_bps",
+                  "type": "u32"
+                },
+                {
+                  "name": "min_partner_bps",
+                  "type": "u32"
+                }
+              ],
+              "name": "set_fees",
+              "outputs": []
+            },
+            {
+              "inputs": [
+                {
+                  "name": "soroswap_router",
+                  "type": "address"
+                },
+                {
+                  "name": "aqua_router",
+                  "type": "address"
+                }
+              ],
+              "name": "set_routers",
+              "outputs": []
+            },
+            {
+              "inputs": [
+                {
+                  "name": "treasury",
+                  "type": "address"
+                }
+              ],
+              "name": "set_treasury",
+              "outputs": []
+            },
+            {
+              "inputs": [
+                {
+                  "name": "user",
+                  "type": "address"
+                },
+                {
+                  "name": "token_in",
+                  "type": "address"
+                },
+                {
+                  "name": "amount_in",
+                  "type": "i128"
+                },
+                {
+                  "name": "token_out",
+                  "type": "address"
+                },
+                {
+                  "name": "min_out",
+                  "type": "i128"
+                },
+                {
+                  "name": "routes",
+                  "type": "Vec<Route>"
+                },
+                {
+                  "name": "partner",
+                  "type": "Option<Partner>"
+                }
+              ],
+              "name": "swap_exact_in",
+              "outputs": [
+                "i128"
+              ]
+            },
+            {
+              "inputs": [
+                {
+                  "name": "user",
+                  "type": "address"
+                },
+                {
+                  "name": "token_in",
+                  "type": "address"
+                },
+                {
+                  "name": "max_in",
+                  "type": "i128"
+                },
+                {
+                  "name": "token_out",
+                  "type": "address"
+                },
+                {
+                  "name": "amount_out",
+                  "type": "i128"
+                },
+                {
+                  "name": "routes",
+                  "type": "Vec<RouteOut>"
+                },
+                {
+                  "name": "partner",
+                  "type": "Option<Partner>"
+                }
+              ],
+              "name": "swap_exact_out",
+              "outputs": [
+                "i128"
+              ]
+            },
+            {
+              "inputs": [
+                {
+                  "name": "token",
+                  "type": "address"
+                }
+              ],
+              "name": "sweep",
+              "outputs": [
+                "i128"
+              ]
+            },
+            {
+              "inputs": [
+                {
+                  "name": "new_admin",
+                  "type": "address"
+                }
+              ],
+              "name": "transfer_admin",
+              "outputs": []
+            },
+            {
+              "inputs": [],
+              "name": "unpause",
+              "outputs": []
+            },
+            {
+              "inputs": [
+                {
+                  "name": "wasm_hash",
+                  "type": "BytesN<32>"
+                }
+              ],
+              "name": "upgrade",
+              "outputs": []
+            }
+          ],
+          "types": [
+            {
+              "fields": [
+                {
+                  "name": "steps",
+                  "type": "Vec<(Vec<address>,BytesN<32>,address)>"
+                },
+                {
+                  "name": "token_in",
+                  "type": "address"
+                }
+              ],
+              "kind": "struct",
+              "name": "AquaHop"
+            },
+            {
+              "fields": [
+                {
+                  "name": "pool",
+                  "type": "address"
+                },
+                {
+                  "name": "token_in",
+                  "type": "address"
+                },
+                {
+                  "name": "token_out",
+                  "type": "address"
+                }
+              ],
+              "kind": "struct",
+              "name": "CometHop"
+            },
+            {
+              "fields": [
+                {
+                  "name": "admin",
+                  "type": "address"
+                },
+                {
+                  "name": "aqua_router",
+                  "type": "address"
+                },
+                {
+                  "name": "min_partner_bps",
+                  "type": "u32"
+                },
+                {
+                  "name": "paused",
+                  "type": "bool"
+                },
+                {
+                  "name": "pend_admin",
+                  "type": "Option<address>"
+                },
+                {
+                  "name": "protocol_bps",
+                  "type": "u32"
+                },
+                {
+                  "name": "soroswap_router",
+                  "type": "address"
+                },
+                {
+                  "name": "treasury",
+                  "type": "address"
+                }
+              ],
+              "kind": "struct",
+              "name": "Config"
+            },
+            {
+              "fields": [
+                {
+                  "name": "i",
+                  "type": "u32"
+                },
+                {
+                  "name": "j",
+                  "type": "u32"
+                },
+                {
+                  "name": "pool",
+                  "type": "address"
+                },
+                {
+                  "name": "token_in",
+                  "type": "address"
+                },
+                {
+                  "name": "token_out",
+                  "type": "address"
+                }
+              ],
+              "kind": "struct",
+              "name": "CurveHop"
+            },
+            {
+              "cases": [
+                {
+                  "name": "Config",
+                  "types": []
+                }
+              ],
+              "kind": "union",
+              "name": "DataKey"
+            },
+            {
+              "cases": [
+                {
+                  "name": "Soroswap",
+                  "types": [
+                    "SoroswapHop"
+                  ]
+                },
+                {
+                  "name": "Aqua",
+                  "types": [
+                    "AquaHop"
+                  ]
+                },
+                {
+                  "name": "Sushi",
+                  "types": [
+                    "SushiHop"
+                  ]
+                },
+                {
+                  "name": "Curve",
+                  "types": [
+                    "CurveHop"
+                  ]
+                },
+                {
+                  "name": "Phoenix",
+                  "types": [
+                    "PhoenixHop"
+                  ]
+                },
+                {
+                  "name": "Comet",
+                  "types": [
+                    "CometHop"
+                  ]
+                }
+              ],
+              "kind": "union",
+              "name": "Hop"
+            },
+            {
+              "fields": [
+                {
+                  "name": "bps",
+                  "type": "u32"
+                },
+                {
+                  "name": "id",
+                  "type": "symbol"
+                }
+              ],
+              "kind": "struct",
+              "name": "Partner"
+            },
+            {
+              "fields": [
+                {
+                  "name": "pool",
+                  "type": "address"
+                },
+                {
+                  "name": "token_in",
+                  "type": "address"
+                },
+                {
+                  "name": "token_out",
+                  "type": "address"
+                }
+              ],
+              "kind": "struct",
+              "name": "PhoenixHop"
+            },
+            {
+              "fields": [
+                {
+                  "name": "amount_in",
+                  "type": "i128"
+                },
+                {
+                  "name": "hops",
+                  "type": "Vec<Hop>"
+                }
+              ],
+              "kind": "struct",
+              "name": "Route"
+            },
+            {
+              "fields": [
+                {
+                  "name": "amount_out",
+                  "type": "i128"
+                },
+                {
+                  "name": "hops",
+                  "type": "Vec<Hop>"
+                }
+              ],
+              "kind": "struct",
+              "name": "RouteOut"
+            },
+            {
+              "fields": [
+                {
+                  "name": "pair",
+                  "type": "address"
+                },
+                {
+                  "name": "token_in",
+                  "type": "address"
+                },
+                {
+                  "name": "token_out",
+                  "type": "address"
+                }
+              ],
+              "kind": "struct",
+              "name": "SoroswapHop"
+            },
+            {
+              "fields": [
+                {
+                  "name": "pool",
+                  "type": "address"
+                },
+                {
+                  "name": "token_in",
+                  "type": "address"
+                },
+                {
+                  "name": "token_out",
+                  "type": "address"
+                },
+                {
+                  "name": "zero_for_one",
+                  "type": "bool"
+                }
+              ],
+              "kind": "struct",
+              "name": "SushiHop"
+            }
+          ]
+        }
+      },
+      "label": "soroswap-aggregator",
+      "meta": [
+        {
+          "key": "cliver",
+          "value": "30.0.1#f2a7b74175c34585f3b30a1abf42a2d41cbcc390"
+        },
+        {
+          "key": "rssdkver",
+          "value": "27.0.6#60926a20d1f9f0a669d5fe551636f42a1302f0c0"
+        },
+        {
+          "key": "rsver",
+          "value": "1.100.0"
+        }
+      ],
+      "pinnedAt": 65694852,
+      "reach": {
+        "kind": "wasm"
+      },
+      "wasmHash": "72138d720c2d89831906a5f6e88dcf832abda02125fa32e9f0ebf1714041901f"
+    }
+  ],
+  "network": "mainnet",
+  "networkId": "7ac33997544e3175d266bd022439b22cdb16508c01163f26e5cb2a3e1045a979",
+  "version": 1
+}

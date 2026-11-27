@@ -58,9 +58,13 @@ export interface DiffReport {
   readonly scope: string;
 }
 
+/** Why a pin made with `--no-snapshot` cannot be diffed. */
+export const PINNED_SIDE_UNAVAILABLE =
+  "pinned side unavailable: the lockfile entry holds only an interface digest, and the code it was taken from cannot be fetched in this version";
+
 export const DIFF_EXIT = { ok: 0, breaking: 1, incomplete: 3, usage: 4 } as const;
 
-function usesInfo(entry: ContractEntry, override: readonly string[] | undefined): UsesInfo {
+export function usesInfo(entry: ContractEntry, override: readonly string[] | undefined): UsesInfo {
   if (override !== undefined) return { declared: true, functions: [...new Set(override)].sort(), source: "flag" };
   if (entry.uses !== undefined) return { declared: true, functions: entry.uses, source: "lockfile" };
   return { declared: false, functions: null, source: "undeclared" };
@@ -72,7 +76,7 @@ function countsOf(changes: readonly InterfaceChange[]): Record<Classification, n
   return counts;
 }
 
-interface Base {
+export interface Base {
   readonly network: Network;
   readonly ledger: number | null;
   readonly entry: ContractEntry;
@@ -80,7 +84,7 @@ interface Base {
   readonly uses: UsesInfo;
 }
 
-function incompleteReport(base: Base, reasons: readonly string[], notes: readonly string[] = []): DiffReport {
+export function incompleteReport(base: Base, reasons: readonly string[], notes: readonly string[] = []): DiffReport {
   return {
     version: 1,
     network: base.network,
@@ -100,7 +104,7 @@ function incompleteReport(base: Base, reasons: readonly string[], notes: readonl
   };
 }
 
-function completeReport(
+export function completeReport(
   base: Base,
   status: "unchanged" | "changed",
   changes: readonly InterfaceChange[],
@@ -131,6 +135,31 @@ function reachNote(result: ContractResult): string[] {
   return result.status === "drift" && result.changes.some((change) => change.field !== "wasmHash")
     ? ["the way the instance reaches its code changed since the pin: run wasmlock check for the details"]
     : [];
+}
+
+/** What the classifier finds between a pin and the live interface: the one place that decides it. */
+export interface Classified {
+  readonly changes: readonly InterfaceChange[];
+  readonly unreferencedRemovals: readonly UnreferencedRemoval[];
+  readonly notes: readonly string[];
+}
+
+/**
+ * Classifies the change from a pinned entry to the live interface for the functions in `uses`.
+ * The pinned entry must hold a snapshot. Used by `diff` and by `update`, so both say the same.
+ */
+export function classifyChange(entry: ContractEntry, uses: UsesInfo, live: WasmInterface, result: ContractResult): Classified {
+  const pinnedSnapshot = entry.interface.snapshot;
+  if (pinnedSnapshot === undefined) throw new Error("classifyChange needs a pinned snapshot");
+  const notes = [...reachNote(result)];
+  const interfaceDiff = diffSnapshots(pinnedSnapshot, live.snapshot, uses.functions ?? undefined);
+  const changes: InterfaceChange[] = [...interfaceDiff.changes];
+  if (entry.meta === undefined) notes.push("the pin recorded no meta: contract meta was not compared");
+  else changes.push(...diffMeta(entry.meta, live.meta));
+  if (entry.imports === undefined) notes.push("the pin recorded no host imports: imports were not compared");
+  else changes.push(...diffImports(entry.imports, live.imports));
+  if (changes.length === 0) notes.push("the code hash differs but the interface, meta and imports are identical: the code itself can still differ");
+  return { changes, unreferencedRemovals: interfaceDiff.unreferencedRemovals, notes };
 }
 
 /**
@@ -167,9 +196,7 @@ export async function diffContract(
     return completeReport(base, "unchanged", [], [], ["the live code hash equals the pinned hash: the code is unchanged", ...reachNote(result)]);
   }
   if (pinnedSnapshot === undefined) {
-    return incompleteReport(base, [
-      "pinned side unavailable: the lockfile entry holds only an interface digest, and the code it was taken from cannot be fetched in this version",
-    ]);
+    return incompleteReport(base, [PINNED_SIDE_UNAVAILABLE]);
   }
 
   const code = reader.get(codeKey(liveHash), "the code entry");
@@ -186,13 +213,6 @@ export async function diffContract(
     throw error;
   }
 
-  const notes = [...reachNote(result)];
-  const interfaceDiff = diffSnapshots(pinnedSnapshot, live.snapshot, uses.functions ?? undefined);
-  const changes: InterfaceChange[] = [...interfaceDiff.changes];
-  if (entry.meta === undefined) notes.push("the pin recorded no meta: contract meta was not compared");
-  else changes.push(...diffMeta(entry.meta, live.meta));
-  if (entry.imports === undefined) notes.push("the pin recorded no host imports: imports were not compared");
-  else changes.push(...diffImports(entry.imports, live.imports));
-  if (changes.length === 0) notes.push("the code hash differs but the interface, meta and imports are identical: the code itself can still differ");
-  return completeReport(base, "changed", changes, interfaceDiff.unreferencedRemovals, notes);
+  const { changes, unreferencedRemovals, notes } = classifyChange(entry, uses, live, result);
+  return completeReport(base, "changed", changes, unreferencedRemovals, notes);
 }

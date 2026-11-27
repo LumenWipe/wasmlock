@@ -82,8 +82,11 @@ export function formatDiffJson(report: DiffReport): string {
 
 const cell = (text: string): string => text.replaceAll("|", "\\|").replaceAll("\n", " ");
 
-/** A ready-to-paste pull request section. */
-export function formatDiffMarkdown(report: DiffReport): string {
+/**
+ * The lines of a ready-to-paste section, without the scope statement, so a report that holds
+ * several contracts prints the statement once.
+ */
+export function diffMarkdownLines(report: DiffReport): string[] {
   const lines: string[] = [];
   const label = report.contract.label === null ? "" : ` (${report.contract.label})`;
   lines.push(`### Contract interface diff: \`${report.contract.id}\`${label}`, "");
@@ -109,8 +112,12 @@ export function formatDiffMarkdown(report: DiffReport): string {
     lines.push("");
     for (const note of report.notes) lines.push(`> Note: ${note}`);
   }
-  lines.push("", `> ${report.scope}`);
-  return `${lines.join("\n")}\n`;
+  return lines;
+}
+
+/** A ready-to-paste pull request section. */
+export function formatDiffMarkdown(report: DiffReport): string {
+  return `${[...diffMarkdownLines(report), "", `> ${report.scope}`].join("\n")}\n`;
 }
 
 export function formatDiff(report: DiffReport, format: DiffFormat): string {
