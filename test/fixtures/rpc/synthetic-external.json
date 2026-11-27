@@ -1,0 +1,53 @@
+{
+ "recordedAt": null,
+ "endpoint": null,
+ "synthetic": true,
+ "note": "SYNTHETIC. Built offline with the SDK XDR types; no network produced this. A CAP-85 external reference had no live mainnet example when this was written.",
+ "synthetic_ids": {
+  "consumer": "CAM52UT5C3TZN5S3FGSNMITUXYEZGBTBMPITNR2OI2CJUUT7PS6JJ2IC",
+  "owner": "CDS4XXDJL5CPFSTLMFR6HK5KDDAGFIUZ5RAYRMSMUHMSQPWOH6YCFHXF",
+  "tag": "synthetic-tag",
+  "hash": "e87f7c0ca7b56f2faf16ecb95ac93c431afe97c196be8c73acac891d0350cb6f"
+ },
+ "elided": [],
+ "exchanges": [
+  {
+   "request": {
+    "method": "getLedgerEntries",
+    "params": {
+     "keys": [
+      "AAAABgAAAAEZ3VJ9FueW9lsppNYidL4JkwZhY9E2x05GhJpSf3y8lAAAABQAAAAB",
+      "AAAABgAAAAHly9xpX0TyymthY+OrqhjAYqKZ7EGIskyh2Sg+zj+wIgAAABYAAAANc3ludGhldGljLXRhZwAAAAAAAAE=",
+      "AAAAB+h/fAyntW8vrxbsuVrJPEMa/pfBlr6Mc6ysiR0DUMtv"
+     ]
+    }
+   },
+   "response": {
+    "jsonrpc": "2.0",
+    "result": {
+     "entries": [
+      {
+       "key": "AAAABgAAAAEZ3VJ9FueW9lsppNYidL4JkwZhY9E2x05GhJpSf3y8lAAAABQAAAAB",
+       "xdr": "AAAABgAAAAAAAAABGd1SfRbnlvZbKaTWInS+CZMGYWPRNsdORoSaUn98vJQAAAAUAAAAAQAAABMAAAACAAAAAeXL3GlfRPLKa2Fj46uqGMBiopnsQYiyTKHZKD7OP7AiAAAADXN5bnRoZXRpYy10YWcAAAAAAAAA",
+       "lastModifiedLedgerSeq": 64950000,
+       "liveUntilLedgerSeq": 70000000
+      },
+      {
+       "key": "AAAABgAAAAHly9xpX0TyymthY+OrqhjAYqKZ7EGIskyh2Sg+zj+wIgAAABYAAAANc3ludGhldGljLXRhZwAAAAAAAAE=",
+       "xdr": "AAAABgAAAAAAAAAB5cvcaV9E8sprYWPjq6oYwGKimexBiLJModkoPs4/sCIAAAAWAAAADXN5bnRoZXRpYy10YWcAAAAAAAABAAAADQAAACDof3wMp7VvL68W7LlayTxDGv6XwZa+jHOsrIkdA1DLbw==",
+       "lastModifiedLedgerSeq": 65000000,
+       "liveUntilLedgerSeq": 70000000
+      },
+      {
+       "key": "AAAAB+h/fAyntW8vrxbsuVrJPEMa/pfBlr6Mc6ysiR0DUMtv",
+       "xdr": "AAAABwAAAADof3wMp7VvL68W7LlayTxDGv6XwZa+jHOsrIkdA1DLbwAAAAA=",
+       "lastModifiedLedgerSeq": 64900000,
+       "liveUntilLedgerSeq": 70000000
+      }
+     ],
+     "latestLedger": 65100000
+    }
+   }
+  }
+ ]
+}

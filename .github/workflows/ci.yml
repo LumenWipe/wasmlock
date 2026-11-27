@@ -52,6 +52,14 @@ jobs:
       - run: bun run build
       - name: Validate the fixture with the built CLI
         run: node dist/cli.js validate test/fixtures/lockfile/canonical.json
+      - name: Check against recorded fixtures, offline (clean exits 0)
+        run: node test/support/replay-run.ts test/fixtures/rpc/mainnet.json -- check --lockfile test/fixtures/lockfile/live-pins.json
+      - name: Check against recorded fixtures, offline (drift exits 1)
+        run: |
+          set +e
+          node test/support/replay-run.ts test/fixtures/rpc/mainnet.json -- check --json --lockfile test/fixtures/lockfile/live-pins-drifted.json
+          code=$?
+          test "$code" -eq 1
       - name: A broken lockfile exits 4
         run: |
           set +e
