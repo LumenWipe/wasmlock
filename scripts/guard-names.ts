@@ -3,12 +3,16 @@ import { readFileSync } from "node:fs";
 
 /**
  * Repository hygiene guard. The package is standalone: no other project name in its name, code,
- * docs or fixtures, no em dashes, no tool attribution. The only allowed mention of the owning
- * organization is the repository URL itself, which npm trusted publishing requires to match.
+ * docs or fixtures, no em dashes, no tool attribution. The only allowed mentions of the owning
+ * organization are the repository URL itself, which npm trusted publishing requires to match, and
+ * the `uses:` reference to the action in the README and the examples.
  */
 
 const ORG_NAME = ["lumen", "wipe"].join("");
-const ALLOWED_URL = `github.com/${["Lumen", "Wipe"].join("")}/wasmlock`;
+const OWNER = ["Lumen", "Wipe"].join("");
+const ALLOWED_URL = `github.com/${OWNER}/wasmlock`;
+// The owner and repository in a `uses:` line of the action, which GitHub needs to find it.
+const ALLOWED_ACTION = `uses: ${OWNER}/wasmlock@`;
 // Assembled from pieces so this file does not trip its own check.
 const ATTRIBUTION = [
   ["co-authored", "-by"].join(""),
@@ -34,7 +38,7 @@ export function findViolations(files: ReadonlyMap<string, string>): Violation[] 
   const violations: Violation[] = [];
   for (const [file, text] of files) {
     text.split("\n").forEach((rawLine, index) => {
-      const line = rawLine.replaceAll(ALLOWED_URL, "");
+      const line = rawLine.replaceAll(ALLOWED_URL, "").replaceAll(ALLOWED_ACTION, "");
       for (const { label, pattern } of BANNED) {
         if (pattern.test(line)) violations.push({ file, line: index + 1, label });
       }
@@ -47,7 +51,7 @@ export function findViolations(files: ReadonlyMap<string, string>): Violation[] 
   return violations;
 }
 
-function trackedTextFiles(): Map<string, string> {
+export function trackedTextFiles(): Map<string, string> {
   const listed = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
     encoding: "utf8",
   });

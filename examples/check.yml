@@ -1,0 +1,38 @@
+name: wasmlock
+
+# Checks the contracts pinned in wasmlock.json against the live ledger: on every pull request that
+# touches the lockfile and once a day, so an upgrade of a dependency is noticed without a change here.
+#
+# Pin an action to a full commit SHA, as the three below are. A tag can be moved to other code; a
+# SHA cannot. Replace the SHA and the version comment of wasmlock with the release you choose.
+
+on:
+  pull_request:
+    paths:
+      - wasmlock.json
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wasmlock-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check pinned contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: LumenWipe/wasmlock@0000000000000000000000000000000000000000 # v0.1.0
+        with:
+          # Fail on drift (the default). Add pending to fail when an upgrade is announced as well.
+          fail-on: drift
+          # A provider that needs an API key: keep it in a secret.
+          # rpc: https://rpc.example.invalid
+          # rpc-headers: ${{ secrets.WASMLOCK_RPC_HEADERS }}
