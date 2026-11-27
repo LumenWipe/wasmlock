@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { parseLockfile, serializeLockfile, validateLockfile } from "../src/lockfile.ts";
@@ -110,6 +110,22 @@ describe("wasmlock update, offline against the recorded upgrades", () => {
       expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
       expect(readdirSync(join(dir, "wasmlock-report")).filter((name) => name.endsWith(".tmp"))).toEqual([]);
       expect((await runCli(["check", ...rpc()], dir)).code).toBe(0);
+    } finally {
+      dispose();
+    }
+  });
+
+  test("when the report cannot be written the lockfile is left as it was, never re-pinned without its report", async () => {
+    const { dir, dispose } = scratch({ "wasmlock.json": "diff-soroswap.json" });
+    try {
+      // A directory where report.json belongs makes the rename of the report fail.
+      mkdirSync(join(dir, "out", "report.json"), { recursive: true });
+      const before = text(join(dir, "wasmlock.json"));
+      const result = await runCli(["update", "--report-dir", "out", ...rpc()], dir);
+      expect(result.code).toBe(4);
+      expect(text(join(dir, "wasmlock.json"))).toBe(before);
+      expect(readdirSync(dir).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+      expect(readdirSync(join(dir, "out")).filter((name) => name.endsWith(".tmp"))).toEqual([]);
     } finally {
       dispose();
     }
