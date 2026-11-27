@@ -1,4 +1,5 @@
 import { EXIT, exitCodeOf, type Status } from "./exit.ts";
+import { compose, msg, trusted, untrusted } from "./untrusted.ts";
 import {
   codeKey,
   DecodeError,
@@ -114,7 +115,7 @@ export class EntryReader {
       return { ok: false, reason: `${what} was not read` };
     }
     if (slot.state === "failed") {
-      return { ok: false, reason: `${what} could not be read (${slot.error.kind}): ${slot.error.message}` };
+      return { ok: false, reason: compose(msg`${trusted(what)} could not be read (${trusted(slot.error.kind)}): ${untrusted(slot.error.message)}`) };
     }
     if (slot.state === "absent") return { ok: false, reason: `${what} does not exist on the ledger` };
     const { entry, readAt } = slot;
@@ -194,7 +195,7 @@ function decodeOrReason<T>(decode: () => T): { readonly value: T } | { readonly 
   try {
     return { value: decode() };
   } catch (error) {
-    if (error instanceof DecodeError) return { reason: `malformed answer: ${error.message}` };
+    if (error instanceof DecodeError) return { reason: compose(msg`malformed answer: ${untrusted(error.message)}`) };
     throw error;
   }
 }
@@ -340,7 +341,7 @@ async function pendingContext(rules: ReadonlyMap<string, Rule>, transport: RpcTr
     return { rules, closeTime: latest.closeTime, closeTimeNote: null };
   } catch (error) {
     if (!(error instanceof RpcError)) throw error;
-    return { rules, closeTime: null, closeTimeNote: `the close time of the latest ledger could not be read (${error.kind}): ${error.message}` };
+    return { rules, closeTime: null, closeTimeNote: compose(msg`the close time of the latest ledger could not be read (${trusted(error.kind)}): ${untrusted(error.message)}`) };
   }
 }
 
@@ -369,7 +370,7 @@ export async function evaluateLockfile(lockfile: Lockfile, transport: RpcTranspo
     }
   } catch (error) {
     if (!(error instanceof RpcError)) throw error;
-    const reason = `the network could not be confirmed (${error.kind}): ${error.message}`;
+    const reason = compose(msg`the network could not be confirmed (${trusted(error.kind)}): ${untrusted(error.message)}`);
     return { results: lockfile.contracts.map((contract) => incomplete(contract, [reason])), ledger: null, reader };
   }
 
@@ -391,82 +392,6 @@ export async function checkLockfile(lockfile: Lockfile, transport: RpcTransport,
   return reportOf(lockfile, ledger, results);
 }
 
-const STATUS_ORDER: readonly Status[] = ["drift", "pending", "incomplete", "clean"];
-
-function describeReach(reach: ReachState): string {
-  return reach.kind === "external" ? `external ${reach.owner} tag ${reach.tag}` : reach.kind;
-}
-
-const plural = (count: number, word: string): string => `${String(count)} ${word}${count === 1 ? "" : "s"}`;
-
-/** Seconds as the two largest nonzero units, for a person: "2 days 23 hours", "5 minutes", "40 seconds". */
-export function formatDuration(totalSeconds: number): string {
-  const seconds = Math.abs(totalSeconds);
-  const units: readonly (readonly [string, number])[] = [
-    ["day", 86_400],
-    ["hour", 3_600],
-    ["minute", 60],
-    ["second", 1],
-  ];
-  const parts: string[] = [];
-  let rest = seconds;
-  for (const [word, size] of units) {
-    const count = Math.floor(rest / size);
-    rest -= count * size;
-    if (count > 0 && parts.length < 2) parts.push(plural(count, word));
-  }
-  return parts.length === 0 ? "0 seconds" : parts.join(" ");
-}
-
-const isoSeconds = (unix: number): string => new Date(unix * 1000).toISOString().replace(".000Z", "Z");
-
-function pendingLines(contract: ContractResult): string[] {
-  const lines: string[] = [];
-  const state = contract.pending;
-  if (state === undefined) return lines;
-  if (contract.status === "pending") {
-    for (const outcome of state.rules.filter((rule) => rule.state === "pending")) {
-      lines.push(`  rule ${outcome.rule}: an upgrade is waiting to be applied`);
-      if (outcome.candidateHash !== null) lines.push(`  candidate code hash ${outcome.candidateHash}`);
-      if (outcome.deadline !== null) {
-        const when = `deadline ${String(outcome.deadline)} (${isoSeconds(outcome.deadline)})`;
-        if (outcome.secondsLeft === null || state.ledgerCloseTime === null) lines.push(`  ${when}, time left not known`);
-        else if (outcome.canBeAppliedNow === true) {
-          lines.push(`  ${when}, passed ${formatDuration(outcome.secondsLeft)} ago: it can be applied now (latest ledger closed ${isoSeconds(state.ledgerCloseTime)})`);
-        } else {
-          lines.push(`  ${when}, ${formatDuration(outcome.secondsLeft)} left (latest ledger closed ${isoSeconds(state.ledgerCloseTime)})`);
-        }
-      }
-      const values = Object.entries(outcome.values).map(([name, value]) => `${name}=${String(value)}`);
-      if (values.length > 0) lines.push(`  values read: ${values.join(", ")}`);
-    }
-    if (state.statement !== undefined) lines.push(`  ${state.statement}`);
-  }
-  for (const note of state.notes) lines.push(`  note: ${note}`);
-  return lines;
-}
-
-/** The report for a person: drift first, then pending, incomplete, clean. */
-export function formatReport(report: CheckReport): string {
-  const lines: string[] = [];
-  for (const status of STATUS_ORDER) {
-    for (const contract of report.contracts.filter((c) => c.status === status)) {
-      lines.push(`${status}  ${contract.id}${contract.label === null ? "" : ` (${contract.label})`}`);
-      for (const change of contract.changes) lines.push(`  ${change.field}: ${change.old} -> ${change.new}`);
-      for (const reason of contract.reasons) lines.push(`  ${reason}`);
-      for (const line of pendingLines(contract)) lines.push(line);
-      if (status === "drift" && contract.live !== null && contract.live.wasmHash === null) {
-        lines.push(`  now ${describeReach(contract.live.reach)}, code hash not known`);
-      }
-    }
-  }
-  const { summary } = report;
-  const at = report.ledger === null ? "no ledger read" : `ledger ${String(report.ledger)}`;
-  lines.push(
-    `${String(summary.total)} contract(s) on ${report.network}: ${String(summary.clean)} clean, ${String(summary.drift)} drift, ` +
-      `${String(summary.incomplete)} incomplete, ${String(summary.pending)} pending (${at})`,
-  );
-  return `${lines.join("\n")}\n`;
-}
+export { formatDuration, formatReport } from "./check-format.ts";
 
 export { EXIT };

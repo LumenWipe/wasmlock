@@ -68,7 +68,7 @@ describe("formats", () => {
 
   test("md: a ready-to-paste section with a table per area", async () => {
     const md = formatDiffMarkdown(await run(["swap_exact_out"]));
-    expect(md).toStartWith("### Contract interface diff: `CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4` (soroswap-aggregator)");
+    expect(md).toStartWith("### Contract interface diff: `CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4` (`soroswap-aggregator`)");
     expect(md).toContain("#### Functions");
     expect(md).toContain("| Class | Change |");
     expect(md).toContain("| breaking | function changed:");

@@ -1,5 +1,6 @@
 import { canonicalJson, findDuplicateKeys, isRecord } from "./json.ts";
 import { isNetwork, NETWORK_PASSPHRASES, networkIdOf, type Network } from "./network.ts";
+import { codePointLength, MARKER_ALLOWANCE } from "./untrusted.ts";
 import { interfaceDigest, SNAPSHOT_KEYS, type EnumCase, type ErrorItem, type EventItem, type EventParam, type FunctionItem, type Param, type Snapshot, type TypeItem, type UnionCase } from "./snapshot.ts";
 import { isContractAddress } from "./strkey.ts";
 import { isTypeString } from "./typestring.ts";
@@ -46,6 +47,20 @@ export interface ImportEntry {
   readonly module: string;
   readonly name: string;
 }
+
+/**
+ * What the lockfile stores of a contract's meta, which is free-form text the contract's admin
+ * controls. A key longer than {@link META_KEY_MAX} or a value longer than {@link META_VALUE_MAX}
+ * code points is stored truncated, with a visible marker that says how many characters were dropped.
+ * At most {@link META_ENTRIES_MAX} entries are stored (keys that record the toolchain, source or
+ * build first, then the rest in sorted order), and when more existed one more entry, under
+ * {@link META_DROPPED_KEY}, records how many were left out. The validator holds a file to the same
+ * bounds, so a hostile contract cannot bloat the lockfile or a pull request.
+ */
+export const META_KEY_MAX = 256;
+export const META_VALUE_MAX = 1024;
+export const META_ENTRIES_MAX = 64;
+export const META_DROPPED_KEY = "wasmlock.meta.dropped";
 
 export interface MetaEntry {
   readonly key: string;
@@ -470,6 +485,7 @@ function readNames(
 function readMeta(c: Collector, path: string, value: unknown): readonly MetaEntry[] | undefined {
   const items = c.array(path, value);
   if (!items) return undefined;
+  if (items.length > META_ENTRIES_MAX + 1) c.add(path, `holds more than ${String(META_ENTRIES_MAX)} entries`);
   const seen = new Set<string>();
   const out: MetaEntry[] = [];
   items.forEach((item, index) => {
@@ -480,6 +496,8 @@ function readMeta(c: Collector, path: string, value: unknown): readonly MetaEntr
     const key = c.nonEmptyString(`${itemPath}.key`, obj["key"]);
     const val = c.string(`${itemPath}.value`, obj["value"]);
     if (key === undefined || val === undefined) return;
+    if (codePointLength(key) > META_KEY_MAX + MARKER_ALLOWANCE) c.add(`${itemPath}.key`, `is longer than ${String(META_KEY_MAX)} characters`);
+    if (codePointLength(val) > META_VALUE_MAX + MARKER_ALLOWANCE) c.add(`${itemPath}.value`, `is longer than ${String(META_VALUE_MAX)} characters`);
     if (seen.has(key)) c.add(`${itemPath}.key`, `duplicate key "${key}"`);
     seen.add(key);
     out.push({ key, value: val });

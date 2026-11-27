@@ -4,6 +4,14 @@ import type { Reach } from "./lockfile.ts";
 import type { PinSummary, UpdateItem, UpdateReport } from "./update.ts";
 import type { AccountState, FoundLocation, TransactionInfo } from "./upgrade.ts";
 import { AS_OF_NOTE } from "./upgrade.ts";
+import { forMarkdown, forTerminal, textForMarkdown, textForTerminal } from "./untrusted.ts";
+
+/**
+ * The markdown report and the console summary of `update`. Whatever a contract, a lockfile edit or
+ * an RPC provider controls (labels, reasons, notes, tags, function names, event ids) is written
+ * through the renderers of `src/untrusted.ts`: inert code in markdown, escaped printable text in a
+ * terminal. The fixed words, hashes, ledger numbers and strkey addresses are written as they are.
+ */
 
 export type UpdateFormat = "text" | "json";
 
@@ -16,13 +24,13 @@ function addAll(to: string[], more: readonly string[]): void {
   for (const line of more) to.push(line);
 }
 
-const cell = (text: string): string => text.replaceAll("|", "\\|").replaceAll("\n", " ");
+const reasonsMd = (reasons: readonly string[]): string => reasons.map(textForMarkdown).join("; ");
 const code = (text: string): string => `\`${text}\``;
-const name = (item: UpdateItem): string => `${code(item.id)}${item.label === null ? "" : ` (${item.label})`}`;
+const name = (item: UpdateItem): string => `${code(item.id)}${item.label === null ? "" : ` (${forMarkdown(item.label)})`}`;
 const plural = (count: number, word: string): string => `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 
 function describeReach(reach: Reach): string {
-  return reach.kind === "external" ? `external ${reach.owner} tag ${reach.tag}` : "wasm";
+  return reach.kind === "external" ? `external ${forMarkdown(reach.owner)} tag ${forMarkdown(reach.tag)}` : "wasm";
 }
 
 function updated(report: UpdateReport): UpdateItem[] {
@@ -44,15 +52,15 @@ function warningsOf(item: UpdateItem): string[] {
     const parts = (["breaking", "potentially-breaking"] as const).filter((kind) => diff.counts[kind] > 0).map((kind) => `${String(diff.counts[kind])} ${kind}`);
     out.push(`${who}: ${parts.join(" and ")} interface change(s), flagged for review; the pin is updated all the same`);
   }
-  if (diff?.status === "incomplete") out.push(`${who}: no interface classification (${diff.reasons.join("; ")})`);
+  if (diff?.status === "incomplete") out.push(`${who}: no interface classification (${reasonsMd(diff.reasons)})`);
   if (location === null) return out;
-  if (location.status === "unavailable") out.push(`${who}: the upgrade transaction is unavailable: ${location.reason}`);
-  if (location.status === "no-event") out.push(`${who}: ${location.reason}`);
+  if (location.status === "unavailable") out.push(`${who}: the upgrade transaction is unavailable: ${textForMarkdown(location.reason)}`);
+  if (location.status === "no-event") out.push(`${who}: ${textForMarkdown(location.reason)}`);
   if (location.status !== "found") return out;
   if (location.skippedIntermediate) out.push(`${who}: the pin skipped ${plural(location.chain.length - 1, "intermediate upgrade")}; ${String(location.chain.length)} upgrades lead to the live code`);
   if (location.pinReached === false) out.push(`${who}: the upgrade events do not lead back to the pinned code hash, so intermediate upgrades may be missing`);
   if (!location.scan.complete) out.push(`${who}: the event scan stopped at its page cap, so a later upgrade may exist`);
-  if (location.transaction.status === "unavailable") out.push(`${who}: the transaction could not be read: ${location.transaction.reason}`);
+  if (location.transaction.status === "unavailable") out.push(`${who}: the transaction could not be read: ${textForMarkdown(location.transaction.reason)}`);
   if (location.authorizers !== null && location.authorizers.addressesNotRead > 0) {
     out.push(`${who}: ${plural(location.authorizers.addressesNotRead, "authorizing address")} not read (cap reached)`);
   }
@@ -67,7 +75,7 @@ function transactionLines(info: TransactionInfo): string[] {
   const call = info.hostFunction;
   lines.push(
     call.kind === "invoke-contract"
-      ? `- Invoked at the top level: ${code(`${call.contractId}.${call.functionName}`)} (operation ${String(info.operationIndex)} of ${String(info.operationCount)})`
+      ? `- Invoked at the top level: ${code(call.contractId)}.${forMarkdown(call.functionName)} (operation ${String(info.operationIndex)} of ${String(info.operationCount)})`
       : `- Host function at the top level: ${call.type} (operation ${String(info.operationIndex)} of ${String(info.operationCount)})`,
   );
   const auth = info.auth;
@@ -97,10 +105,10 @@ function provenanceLines(item: UpdateItem): string[] {
   const lines = [`### ${name(item)}`, ""];
   if (location === null) return [...lines, "No location was attempted."];
   const hints = `Ledger hints from the pin: instance ${String(location.hints.instanceLedgerHint)}, code ${String(location.hints.codeLedgerHint)}.`;
-  if (location.status === "unavailable") return [...lines, `Upgrade location: unavailable. ${location.reason}.`, "", hints];
+  if (location.status === "unavailable") return [...lines, `Upgrade location: unavailable. ${textForMarkdown(location.reason)}.`, "", hints];
   if (location.status === "no-event") {
     const where = location.ownerEntryLedger === null ? "" : ` The owner's tag entry was last modified at ledger ${String(location.ownerEntryLedger)}.`;
-    return [...lines, `Upgrade location: no event. ${location.reason}.${where}`, "", hints];
+    return [...lines, `Upgrade location: no event. ${textForMarkdown(location.reason)}.${where}`, "", hints];
   }
   addAll(lines, foundLines(location));
   return lines;
@@ -108,20 +116,20 @@ function provenanceLines(item: UpdateItem): string[] {
 
 function foundLines(location: FoundLocation): string[] {
   const { event } = location;
-  const lines = [`- Upgrade event: ledger ${String(event.ledger)}, closed ${event.closedAt}, event id ${code(event.id)}`];
+  const lines = [`- Upgrade event: ledger ${String(event.ledger)}, closed ${forMarkdown(event.closedAt)}, event id ${forMarkdown(event.id)}`];
   lines.push(`- Event scan: ${plural(location.scan.pages, "page")} from ledger ${String(location.scan.fromLedger)} to ${String(location.scan.latestLedger)}${location.scan.complete ? "" : " (stopped at the page cap)"}`);
   if (location.chain.length === 1 && location.pinReached === true) lines.push("- Chain: this one upgrade leads from the pinned code hash to the live code hash");
   if (location.pinReached === null) lines.push("- Chain: the pin did not name a Wasm hash, so the events cannot be followed back to it");
   if (location.chain.length > 1 || location.pinReached === false) {
     lines.push("- Chain of upgrades since the pin, in ledger order:", "", "| Ledger | Transaction | From | To |", "| --- | --- | --- | --- |");
     for (const step of location.chain) {
-      lines.push(`| ${String(step.ledger)} | ${code(step.txHash)} | ${cell(step.from.hash ?? step.from.kind)} | ${cell(step.to.hash ?? step.to.kind)} |`);
+      lines.push(`| ${String(step.ledger)} | ${code(step.txHash)} | ${step.from.hash ?? forMarkdown(step.from.kind)} | ${step.to.hash ?? forMarkdown(step.to.kind)} |`);
     }
     lines.push("", "Only the last transaction is read in full.");
   }
   lines.push("");
   if (location.transaction.status === "unavailable") {
-    lines.push(`Transaction: unavailable. ${location.transaction.reason}.`);
+    lines.push(`Transaction: unavailable. ${textForMarkdown(location.transaction.reason)}.`);
     return lines;
   }
   addAll(lines, transactionLines(location.transaction));
@@ -150,7 +158,7 @@ function lockfileLines(item: UpdateItem): string[] {
   const { before, after } = item;
   if (after === null) return [];
   const lines = [`### ${name(item)}`, "", "| Field | Before | After |", "| --- | --- | --- |"];
-  for (const row of PIN_ROWS) lines.push(`| ${row.label} | ${cell(row.of(before))} | ${cell(row.of(after))} |`);
+  for (const row of PIN_ROWS) lines.push(`| ${row.label} | ${row.of(before)} | ${row.of(after)} |`);
   return lines;
 }
 
@@ -165,15 +173,15 @@ export function formatUpdateMarkdown(report: UpdateReport): string {
   lines.push("| Contract | Label | Code hash | Ledger | Transaction |", "| --- | --- | --- | --- | --- |");
   for (const item of done) {
     const { ledger, transaction } = locationCells(item);
-    lines.push(`| ${code(item.id)} | ${item.label === null ? "" : cell(item.label)} | ${code(item.before.wasmHash)} -> ${code(item.after?.wasmHash ?? "")} | ${ledger} | ${transaction} |`);
+    lines.push(`| ${code(item.id)} | ${item.label === null ? "" : forMarkdown(item.label)} | ${code(item.before.wasmHash)} -> ${code(item.after?.wasmHash ?? "")} | ${ledger} | ${transaction} |`);
   }
   const unchanged = report.contracts.filter((item) => item.outcome === "unchanged");
   if (unchanged.length > 0) lines.push("", `Unchanged: ${unchanged.map((item) => code(item.id)).join(", ")}.`);
-  for (const item of unchanged) if (item.note !== undefined) lines.push("", `> Note: ${code(item.id)}: ${item.note}.`);
+  for (const item of unchanged) if (item.note !== undefined) lines.push("", `> Note: ${code(item.id)}: ${textForMarkdown(item.note)}.`);
   const skipped = report.contracts.filter((item) => item.outcome === "not-updated");
   if (skipped.length > 0) {
     lines.push("", "Not updated:");
-    for (const item of skipped) lines.push(`- ${name(item)}: ${item.reasons.join("; ")}`);
+    for (const item of skipped) lines.push(`- ${name(item)}: ${reasonsMd(item.reasons)}`);
   }
 
   const warnings = done.flatMap(warningsOf);
@@ -218,8 +226,8 @@ function countsOf(item: UpdateItem): string {
 function locationText(item: UpdateItem): string {
   const location = item.location;
   if (location?.status === "found") return `upgrade at ledger ${String(location.event.ledger)}, transaction ${location.event.txHash}`;
-  if (location?.status === "no-event") return `no upgrade event: ${location.reason}`;
-  return `upgrade location unavailable${location?.status === "unavailable" ? `: ${location.reason}` : ""}`;
+  if (location?.status === "no-event") return `no upgrade event: ${textForTerminal(location.reason)}`;
+  return `upgrade location unavailable${location?.status === "unavailable" ? `: ${textForTerminal(location.reason)}` : ""}`;
 }
 
 /** The console summary. */
@@ -227,12 +235,12 @@ export function formatUpdateText(report: UpdateReport): string {
   const lines = [`wasmlock update on ${report.network}${report.ledger === null ? "" : ` (ledger ${String(report.ledger)})`}${report.dryRun ? ", dry run" : ""}`];
   for (const outcome of ["updated", "not-updated", "unchanged"] as const) {
     for (const item of report.contracts.filter((candidate) => candidate.outcome === outcome)) {
-      lines.push(`${outcome === "not-updated" ? "not updated" : outcome}  ${item.id}${item.label === null ? "" : ` (${item.label})`}`);
+      lines.push(`${outcome === "not-updated" ? "not updated" : outcome}  ${item.id}${item.label === null ? "" : ` (${forTerminal(item.label)})`}`);
       if (outcome === "updated") {
         lines.push(`  code hash ${item.before.wasmHash} -> ${item.after?.wasmHash ?? ""}`, `  ${countsOf(item)}${item.flagged ? " (flagged for review)" : ""}`, `  ${locationText(item)}`);
       }
-      for (const reason of item.reasons) lines.push(`  ${reason}`);
-      if (item.note !== undefined) lines.push(`  ${item.note}`);
+      for (const reason of item.reasons) lines.push(`  ${textForTerminal(reason)}`);
+      if (item.note !== undefined) lines.push(`  ${textForTerminal(item.note)}`);
     }
   }
   const { summary } = report;

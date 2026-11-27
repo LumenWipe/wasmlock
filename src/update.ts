@@ -18,6 +18,7 @@ import type { Network } from "./network.ts";
 import { RpcError, type RpcTransport } from "./rpc.ts";
 import type { Rule } from "./rules.ts";
 import { locateUpgrade, type UpgradeLocation } from "./upgrade.ts";
+import { compose, msg, trusted, untrusted } from "./untrusted.ts";
 
 /** Printed first in every report: the tool proposes, a person decides. */
 export const PROPOSAL_STATEMENT =
@@ -191,7 +192,7 @@ export async function planUpdate(
       location = await locateUpgrade(transport, { network: lockfile.network, entry, result });
     } catch (error) {
       if (!(error instanceof RpcError)) throw error;
-      items.push(itemOf(entry, result, "not-updated", { reasons: [`the upgrade could not be located (${error.kind}): ${error.message}`] }));
+      items.push(itemOf(entry, result, "not-updated", { reasons: [compose(msg`the upgrade could not be located (${trusted(error.kind)}): ${untrusted(error.message)}`)] }));
       continue;
     }
 

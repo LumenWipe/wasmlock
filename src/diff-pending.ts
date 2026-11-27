@@ -9,6 +9,7 @@ import type { RpcTransport } from "./rpc.ts";
 import type { Rule } from "./rules.ts";
 import { snapshotFromWasm, SpecError, type WasmInterface } from "./spec.ts";
 import { WasmError } from "./wasm.ts";
+import { compose, msg, untrusted } from "./untrusted.ts";
 
 export type PendingDiff =
   | { readonly kind: "report"; readonly report: DiffReport }
@@ -119,7 +120,7 @@ export async function diffPending(
     next = snapshotFromWasm(decoded.code);
   } catch (error) {
     if (error instanceof DecodeError || error instanceof WasmError || error instanceof SpecError) {
-      return done(incompleteReport(base, [`the candidate code cannot be read: ${error.message}`]));
+      return done(incompleteReport(base, [compose(msg`the candidate code cannot be read: ${untrusted(error.message)}`)]));
     }
     throw error;
   }

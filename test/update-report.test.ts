@@ -59,7 +59,7 @@ describe("the markdown report", () => {
   test("table cells are escaped so a label cannot break the table", async () => {
     const entry = { ...named("diff-aquarius.json"), label: "a | b" };
     const md = formatUpdateMarkdown(await plan(lockfileOf([entry])));
-    expect(md).toContain("| a \\| b |");
+    expect(md).toContain("| `a \\| b` |");
   });
 });
 
