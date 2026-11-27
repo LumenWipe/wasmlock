@@ -263,7 +263,10 @@ export function normalizeMeta(entries: readonly xdr.ScMetaEntry[]): MetaEntry[] 
   const byKey = new Map<string, string[]>();
   for (const entry of entries) {
     const key = nonEmpty(entry.v0.key, "a meta key");
-    byKey.set(key, [...(byKey.get(key) ?? []), text(entry.v0.val, `the value of meta key "${key}"`)]);
+    const value = text(entry.v0.val, `the value of meta key "${key}"`);
+    const values = byKey.get(key);
+    if (values === undefined) byKey.set(key, [value]);
+    else values.push(value);
   }
   return [...byKey.entries()].map(([key, values]) => ({ key, value: values.join("\n") })).sort((a, b) => compareNames(a.key, b.key));
 }

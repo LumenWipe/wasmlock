@@ -180,7 +180,9 @@ export function parseWasm(bytes: Uint8Array): WasmSections {
       const reader = new Reader(bytes, span.payloadStart, span.end);
       const name = reader.name("a custom section name");
       const body = bytes.subarray(reader.offset, span.end);
-      customSections.set(name, [...(customSections.get(name) ?? []), body]);
+      const bodies = customSections.get(name);
+      if (bodies === undefined) customSections.set(name, [body]);
+      else bodies.push(body);
     } else if (span.id === IMPORT_SECTION) {
       if (imports !== undefined) throw new WasmError("more than one import section");
       imports = readImports(bytes, span);

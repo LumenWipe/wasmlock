@@ -95,6 +95,19 @@ describe("size cap", () => {
     expect(parseWasm(exact).customSections.has("x")).toBe(true);
     rejects(new Uint8Array(MAX_WASM_BYTES + 1), /byte limit/);
   });
+
+  test("a module of the most possible same-named sections is read in linear time", () => {
+    // Three bytes per section: id 0, size 1, an empty name. About 349,000 of them fit the cap;
+    // copying the section list on every one took over a minute.
+    const count = Math.floor((MAX_WASM_BYTES - HEADER.length) / 3);
+    const input = new Uint8Array(HEADER.length + count * 3);
+    input.set(HEADER, 0);
+    for (let index = 0; index < count; index++) input.set([0x00, 0x01, 0x00], HEADER.length + index * 3);
+    const started = performance.now();
+    const parsed = parseWasm(input);
+    expect(parsed.customSections.get("")?.length).toBe(count);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
 });
 
 describe("imports", () => {
