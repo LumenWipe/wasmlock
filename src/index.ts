@@ -13,7 +13,7 @@ export { formatDiff, formatDiffJson, formatDiffMarkdown, formatDiffText, isDiffF
 export type { DiffFormat } from "./diff-format.ts";
 export { assertUsesKnown, CLASSIFICATIONS, diffImports, diffMeta, diffSnapshots, isNotableMetaKey, UsesError } from "./interface-diff.ts";
 export type { Area, InterfaceChange, Classification, InterfaceDiff, UnreferencedRemoval } from "./interface-diff.ts";
-export { decodeMetaEntries, decodeSpecEntries, normalizeMeta, normalizeSpec, snapshotFromWasm, SpecError } from "./spec.ts";
+export { snapshotFromWasm, SpecError } from "./spec.ts";
 export type { WasmInterface } from "./spec.ts";
 export { interfaceDigest, reachableFrom, sortSnapshot } from "./snapshot.ts";
 export type * from "./snapshot.ts";
@@ -33,7 +33,7 @@ export { buildChain, locateUpgrade, parseUpgradeEvent, readAuthorizers, scanUpgr
 export type { Authorizers, FoundLocation, TransactionInfo, UpgradeEvent, UpgradeLocation } from "./upgrade.ts";
 export { diffPending } from "./diff-pending.ts";
 export type { PendingDiff } from "./diff-pending.ts";
-export { evaluateRule, evaluateRules, indexStorage, keyFingerprint, PENDING_STATEMENT } from "./pending.ts";
+export { PENDING_STATEMENT } from "./pending.ts";
 export type { DecodedValue, OutcomeState, PendingState, RuleOutcome } from "./pending.ts";
 export {
   loadRules,

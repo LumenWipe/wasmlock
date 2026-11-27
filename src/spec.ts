@@ -45,6 +45,7 @@ function concat(parts: readonly Uint8Array[]): Uint8Array {
  * Decodes a concatenation of `ScSpecEntry` values. A stream that ends inside a value, or has
  * bytes that are not a value, is rejected: nothing is skipped and nothing is guessed.
  */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function decodeSpecEntries(bytes: Uint8Array): xdr.ScSpecEntry[] {
   try {
     return xdr.decodeStream(xdr.ScSpecEntry, bytes);
@@ -54,6 +55,7 @@ export function decodeSpecEntries(bytes: Uint8Array): xdr.ScSpecEntry[] {
 }
 
 /** Decodes a concatenation of `ScMetaEntry` values, with the same strictness. */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function decodeMetaEntries(bytes: Uint8Array): xdr.ScMetaEntry[] {
   try {
     return xdr.decodeStream(xdr.ScMetaEntry, bytes);
@@ -175,6 +177,7 @@ const withLib = (lib: xdr.XdrString): { readonly lib?: string } => {
 };
 
 /** Normalizes decoded spec entries into the snapshot. Throws {@link SpecError} on a duplicate name. */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function normalizeSpec(entries: readonly xdr.ScSpecEntry[]): Snapshot {
   const functions: FunctionItem[] = [];
   const types: TypeItem[] = [];
@@ -268,6 +271,7 @@ export function normalizeSpec(entries: readonly xdr.ScSpecEntry[]): Snapshot {
  * When entries were left out, one entry under {@link META_DROPPED_KEY} says how many. Deterministic:
  * the same module always gives the same result.
  */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function normalizeMeta(entries: readonly xdr.ScMetaEntry[]): MetaEntry[] {
   const byKey = new Map<string, string[]>();
   let dropped = 0;
