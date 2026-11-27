@@ -44,6 +44,13 @@ describe("forTerminal", () => {
     expect(forTerminal(cp(0x3164))).toBe("\\u{3164}");
   });
 
+  test("private-use, noncharacter and unassigned code points become visible escapes", () => {
+    expect(forTerminal(cp(0xe000, 0xf8ff))).toBe("\\u{e000}\\u{f8ff}");
+    expect(forTerminal(cp(0xf0000, 0x10ffff))).toBe("\\u{f0000}\\u{10ffff}");
+    expect(forTerminal(cp(0xfdd0, 0xfffe, 0xffff))).toBe("\\u{fdd0}\\u{fffe}\\u{ffff}");
+    expect(forTerminal(cp(0x378))).toBe("\\u{378}");
+  });
+
   test("a literal backslash is escaped, so the output cannot forge an escape", () => {
     expect(forTerminal("\\u{202e}")).toBe("\\\\u{202e}");
     expect(forTerminal("a\\b")).toBe("a\\\\b");
