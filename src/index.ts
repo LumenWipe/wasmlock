@@ -7,3 +7,16 @@ export type { Change, CheckReport, ContractResult, LedgerStamp, ReachState } fro
 export { EXIT, exitCodeOf, type Status } from "./exit.ts";
 export { createRpcTransport, readLedgerEntries, RpcError } from "./rpc.ts";
 export type { RpcTransport } from "./rpc.ts";
+export { diffContract, DIFF_EXIT, SCOPE_STATEMENT } from "./diff.ts";
+export type { DiffReport, DiffStatus, UsesInfo } from "./diff.ts";
+export { formatDiff, formatDiffJson, formatDiffMarkdown, formatDiffText, isDiffFormat } from "./diff-format.ts";
+export type { DiffFormat } from "./diff-format.ts";
+export { assertUsesKnown, CLASSIFICATIONS, diffImports, diffMeta, diffSnapshots, isNotableMetaKey, UsesError } from "./interface-diff.ts";
+export type { Area, InterfaceChange, Classification, InterfaceDiff, UnreferencedRemoval } from "./interface-diff.ts";
+export { decodeMetaEntries, decodeSpecEntries, normalizeMeta, normalizeSpec, snapshotFromWasm, SpecError } from "./spec.ts";
+export type { WasmInterface } from "./spec.ts";
+export { interfaceDigest, reachableFrom, sortSnapshot } from "./snapshot.ts";
+export type * from "./snapshot.ts";
+export { MAX_WASM_BYTES, parseWasm, WasmError } from "./wasm.ts";
+export type { ImportRef, WasmSections } from "./wasm.ts";
+export { isTypeString, typeRefs, TypeStringError } from "./typestring.ts";

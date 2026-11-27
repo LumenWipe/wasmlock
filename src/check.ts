@@ -89,7 +89,7 @@ type Lookup =
  * A cache of ledger reads. `get` of a key that was never read records it as wanted, so the
  * caller can run its logic, fetch everything wanted in as few calls as possible, and run it again.
  */
-class EntryReader {
+export class EntryReader {
   private readonly slots = new Map<string, Slot>();
   private readonly wanted = new Set<string>();
 
@@ -289,12 +289,21 @@ function reportOf(lockfile: Lockfile, ledger: number | null, contracts: readonly
 /** More rounds than a check ever needs: pinned and instance, live tag and code, code of a new tag. */
 const MAX_ROUNDS = 4;
 
+/** What a read of the ledger gave: each contract's result, and the reader that still holds the entries. */
+export interface Evaluation {
+  readonly results: readonly ContractResult[];
+  /** The latest ledger any answer was taken at. Null when nothing was answered. */
+  readonly ledger: number | null;
+  readonly reader: EntryReader;
+}
+
 /**
- * Checks every pin against the ledger. Read-only: the transport has no write method. Throws
+ * Reads the ledger for every contract of a lockfile and compares each with its pin. Throws
  * `NetworkMismatchError` when the endpoint serves another network; every other failure to read is
  * reported per contract as incomplete.
  */
-export async function checkLockfile(lockfile: Lockfile, transport: RpcTransport): Promise<CheckReport> {
+export async function evaluateLockfile(lockfile: Lockfile, transport: RpcTransport): Promise<Evaluation> {
+  const reader = new EntryReader(transport);
   try {
     const network = await transport.getNetwork();
     if (network.passphrase !== NETWORK_PASSPHRASES[lockfile.network]) {
@@ -303,15 +312,24 @@ export async function checkLockfile(lockfile: Lockfile, transport: RpcTransport)
   } catch (error) {
     if (!(error instanceof RpcError)) throw error;
     const reason = `the network could not be confirmed (${error.kind}): ${error.message}`;
-    return reportOf(lockfile, null, lockfile.contracts.map((contract) => incomplete(contract, [reason])));
+    return { results: lockfile.contracts.map((contract) => incomplete(contract, [reason])), ledger: null, reader };
   }
 
-  const reader = new EntryReader(transport);
   let results = lockfile.contracts.map((contract) => evaluate(contract, reader));
   for (let round = 0; round < MAX_ROUNDS && (await reader.flush()); round++) {
     results = lockfile.contracts.map((contract) => evaluate(contract, reader));
   }
-  return reportOf(lockfile, reader.latestLedger, results);
+  return { results, ledger: reader.latestLedger, reader };
+}
+
+/**
+ * Checks every pin against the ledger. Read-only: the transport has no write method. Throws
+ * `NetworkMismatchError` when the endpoint serves another network; every other failure to read is
+ * reported per contract as incomplete.
+ */
+export async function checkLockfile(lockfile: Lockfile, transport: RpcTransport): Promise<CheckReport> {
+  const { results, ledger } = await evaluateLockfile(lockfile, transport);
+  return reportOf(lockfile, ledger, results);
 }
 
 const STATUS_ORDER: readonly Status[] = ["drift", "incomplete", "pending", "clean"];

@@ -60,6 +60,14 @@ jobs:
           node test/support/replay-run.ts test/fixtures/rpc/mainnet.json -- check --json --lockfile test/fixtures/lockfile/live-pins-drifted.json
           code=$?
           test "$code" -eq 1
+      - name: Diff against recorded upgrades, offline (nothing removed or changed exits 0)
+        run: node test/support/replay-run.ts test/fixtures/rpc/diff-upgrades.json -- diff CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK --lockfile test/fixtures/lockfile/diff-aquarius.json
+      - name: Diff against recorded upgrades, offline (a changed signature exits 1)
+        run: |
+          set +e
+          node test/support/replay-run.ts test/fixtures/rpc/diff-upgrades.json -- diff CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4 --lockfile test/fixtures/lockfile/diff-soroswap.json --format json
+          code=$?
+          test "$code" -eq 1
       - name: A broken lockfile exits 4
         run: |
           set +e
