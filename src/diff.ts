@@ -14,6 +14,7 @@ import { codeKey, DecodeError, decodeCodeEntryWithBytes } from "./ledger.ts";
 import type { ContractEntry, Lockfile } from "./lockfile.ts";
 import type { Network } from "./network.ts";
 import type { RpcTransport } from "./rpc.ts";
+import type { Rule } from "./rules.ts";
 import { snapshotFromWasm, SpecError, type WasmInterface } from "./spec.ts";
 import { WasmError } from "./wasm.ts";
 
@@ -45,6 +46,8 @@ export interface DiffReport {
   readonly pinnedHash: string;
   /** The hash of the code the contract runs now. Null when it could not be determined. */
   readonly liveHash: string | null;
+  /** Only in `diff --pending`: the code hash the pending upgrade will run, which the diff compares the pin with. */
+  readonly candidateHash?: string;
   readonly uses: UsesInfo;
   readonly counts: Readonly<Record<Classification, number>>;
   readonly changes: readonly InterfaceChange[];
@@ -81,6 +84,7 @@ export interface Base {
   readonly ledger: number | null;
   readonly entry: ContractEntry;
   readonly liveHash: string | null;
+  readonly candidateHash?: string;
   readonly uses: UsesInfo;
 }
 
@@ -93,6 +97,7 @@ export function incompleteReport(base: Base, reasons: readonly string[], notes: 
     status: "incomplete",
     pinnedHash: base.entry.wasmHash,
     liveHash: base.liveHash,
+    ...(base.candidateHash !== undefined && { candidateHash: base.candidateHash }),
     uses: base.uses,
     counts: countsOf([]),
     changes: [],
@@ -120,6 +125,7 @@ export function completeReport(
     status,
     pinnedHash: base.entry.wasmHash,
     liveHash: base.liveHash,
+    ...(base.candidateHash !== undefined && { candidateHash: base.candidateHash }),
     uses: base.uses,
     counts,
     changes,
@@ -175,6 +181,7 @@ export async function diffContract(
   contractId: string,
   transport: RpcTransport,
   usesOverride?: readonly string[],
+  userRules: readonly Rule[] = [],
 ): Promise<DiffReport> {
   const entry = lockfile.contracts.find((contract) => contract.id === contractId);
   if (entry === undefined) throw new ConfigError(`the lockfile does not hold ${contractId}`);
@@ -182,7 +189,7 @@ export async function diffContract(
   const pinnedSnapshot = entry.interface.snapshot;
   if (pinnedSnapshot !== undefined) assertUsesKnown(pinnedSnapshot, uses.functions ?? undefined);
 
-  const { results, ledger, reader } = await evaluateLockfile({ ...lockfile, contracts: [entry] }, transport);
+  const { results, ledger, reader } = await evaluateLockfile({ ...lockfile, contracts: [entry] }, transport, userRules);
   const result = results[0];
   if (result === undefined) throw new Error("evaluateLockfile returned no result for one contract");
   const liveHash = result.live?.wasmHash ?? null;
@@ -193,7 +200,11 @@ export async function diffContract(
     return incompleteReport(base, [`the contract no longer runs Wasm code (it is now ${result.live?.reach.kind ?? "unknown"}), so there is no code to diff`]);
   }
   if (liveHash === entry.wasmHash) {
-    return completeReport(base, "unchanged", [], [], ["the live code hash equals the pinned hash: the code is unchanged", ...reachNote(result)]);
+    return completeReport(base, "unchanged", [], [], [
+      "the live code hash equals the pinned hash: the code is unchanged",
+      ...reachNote(result),
+      ...(result.status === "pending" ? ["an upgrade is pending for this contract: run wasmlock diff --pending to compare the pin with its candidate code"] : []),
+    ]);
   }
   if (pinnedSnapshot === undefined) {
     return incompleteReport(base, [PINNED_SIDE_UNAVAILABLE]);
