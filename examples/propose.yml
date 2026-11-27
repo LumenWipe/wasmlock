@@ -1,0 +1,50 @@
+name: wasmlock propose
+
+# Opens one pull request per pinned contract that drifted, with the re-pin, and one issue per
+# contract with a pending upgrade, once a day and on demand. It never merges anything: a person
+# decides. See "Propose mode" in the README for what it does when it finds a pull request it opened
+# before, one that was closed, and one a person pushed to.
+#
+# Pin an action to a full commit SHA, as the two below are. A tag can be moved to other code; a
+# SHA cannot. Replace the SHA and the version comment of wasmlock with the release you choose.
+#
+# The token. Pull requests created with the default GITHUB_TOKEN do not start other workflows (and
+# the runs they would start wait for approval), so the checks of your repository would not run on
+# them. Pass the token of a GitHub App or a personal access token from a secret, as below, and allow
+# Actions to create pull requests in the settings of the repository.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+# Exactly what the action needs: a branch and a commit, pull requests, issues.
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: wasmlock-propose-${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    name: propose re-pins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # The action works from the checkout of the default branch and the REST API only. It never runs git.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: LumenWipe/wasmlock@0000000000000000000000000000000000000000 # v0.1.0
+        with:
+          mode: propose
+          token: ${{ secrets.WASMLOCK_TOKEN }}
+          # A drift is handled by the pull request, so only a check that could not be completed fails the run.
+          fail-on: incomplete
+          labels: dependencies
+          # A provider that needs an API key: keep it in a secret.
+          # rpc: https://rpc.example.invalid
+          # rpc-headers: ${{ secrets.WASMLOCK_RPC_HEADERS }}

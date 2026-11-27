@@ -162,6 +162,26 @@ jobs:
           done
           test -s "$RUNNER_TEMP/replay.url"
           echo "url=$(cat "$RUNNER_TEMP/replay.url")" >> "$GITHUB_OUTPUT"
+      - name: Start the offline replay server for the recorded upgrades
+        id: upgrades
+        run: |
+          setsid nohup node test/support/replay-serve.ts "$RUNNER_TEMP/upgrades.url" test/fixtures/rpc/diff-upgrades.json test/fixtures/rpc/upgrade-events.json > "$RUNNER_TEMP/upgrades.log" 2>&1 &
+          for _ in $(seq 1 50); do
+            test -s "$RUNNER_TEMP/upgrades.url" && break
+            sleep 0.2
+          done
+          test -s "$RUNNER_TEMP/upgrades.url"
+          echo "url=$(cat "$RUNNER_TEMP/upgrades.url")" >> "$GITHUB_OUTPUT"
+      - name: Start the fake GitHub API, which holds the lockfile at this commit
+        id: github
+        run: |
+          setsid nohup node test/support/github-serve.ts "$RUNNER_TEMP/github.url" self-test-token "$GITHUB_SHA" test/fixtures/lockfile/diff-aquarius.json > "$RUNNER_TEMP/github.log" 2>&1 &
+          for _ in $(seq 1 50); do
+            test -s "$RUNNER_TEMP/github.url" && break
+            sleep 0.2
+          done
+          test -s "$RUNNER_TEMP/github.url"
+          echo "url=$(cat "$RUNNER_TEMP/github.url")" >> "$GITHUB_OUTPUT"
       - name: Run the action on clean pins with the default policy
         id: clean
         uses: ./
@@ -204,6 +224,62 @@ jobs:
           test "$EXIT_CODE" = 1
           test "$DRIFT" = 1
 
+      - name: Run the action in propose mode against the fake GitHub API
+        id: propose
+        uses: ./
+        with:
+          mode: propose
+          token: self-test-token
+          api-url: ${{ steps.github.outputs.url }}
+          package: ${{ steps.pack.outputs.tarball }}
+          rpc: ${{ steps.upgrades.outputs.url }}
+          lockfile: test/fixtures/lockfile/diff-aquarius.json
+          fail-on: incomplete
+          labels: self-test
+      - name: Assert that exactly one pull request was created
+        env:
+          PULL_REQUESTS: ${{ steps.propose.outputs.pull-requests }}
+          ISSUES: ${{ steps.propose.outputs.issues }}
+          GITHUB_FAKE_URL: ${{ steps.github.outputs.url }}
+        run: |
+          curl -sSf "$GITHUB_FAKE_URL/__fake/writes" > "$RUNNER_TEMP/writes-first.json"
+          node -e '
+            const assert = require("node:assert");
+            const fs = require("node:fs");
+            const pulls = JSON.parse(process.env.PULL_REQUESTS);
+            assert.equal(pulls.length, 1, "one pull request URL in the output");
+            assert.deepEqual(JSON.parse(process.env.ISSUES), []);
+            const writes = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const created = writes.filter((w) => w.method === "POST" && w.path.endsWith("/pulls"));
+            assert.equal(created.length, 1, "exactly one pull request was created");
+            assert.match(created[0].body.title, /^chore\(wasmlock\): re-pin aquarius-router to 2f8e7d7f$/);
+            const commits = writes.filter((w) => w.method === "PUT");
+            assert.equal(commits.length, 1, "exactly one commit");
+            assert.equal(commits[0].body.message, "chore(wasmlock): re-pin CBQDHNBF to 2f8e7d7f");
+          ' "$RUNNER_TEMP/writes-first.json"
+      - name: Run the action again on the same state, which must make no write
+        id: propose-again
+        uses: ./
+        with:
+          mode: propose
+          token: self-test-token
+          api-url: ${{ steps.github.outputs.url }}
+          package: ${{ steps.pack.outputs.tarball }}
+          rpc: ${{ steps.upgrades.outputs.url }}
+          lockfile: test/fixtures/lockfile/diff-aquarius.json
+          fail-on: incomplete
+          labels: self-test
+      - name: Assert that the second run wrote nothing
+        env:
+          PULL_REQUESTS: ${{ steps.propose-again.outputs.pull-requests }}
+          ISSUES: ${{ steps.propose-again.outputs.issues }}
+          GITHUB_FAKE_URL: ${{ steps.github.outputs.url }}
+        run: |
+          test "$PULL_REQUESTS" = "[]"
+          test "$ISSUES" = "[]"
+          curl -sSf "$GITHUB_FAKE_URL/__fake/writes" > "$RUNNER_TEMP/writes-second.json"
+          cmp "$RUNNER_TEMP/writes-first.json" "$RUNNER_TEMP/writes-second.json"
+
   workflows:
     name: lint workflows
     runs-on: ubuntu-24.04
@@ -223,4 +299,4 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color .github/workflows/*.yml examples/*.yml
       - name: zizmor
-        run: pipx run zizmor==1.33.1 --offline --min-severity low .github/workflows action.yml examples/check.yml
+        run: pipx run zizmor==1.33.1 --offline --min-severity low .github/workflows action.yml examples/check.yml examples/propose.yml

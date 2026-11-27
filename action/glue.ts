@@ -88,7 +88,7 @@ export function stopBlock(text: string): string {
 }
 
 /** Code points that must never reach a log: C0 except the line break, DEL, C1, bidi and invisible formatting, separators. */
-function isResidual(code: number): boolean {
+export function isResidual(code: number): boolean {
   return (
     (code <= 0x1f && code !== 0x0a) ||
     (code >= 0x7f && code <= 0x9f) ||
@@ -159,11 +159,22 @@ export interface Outputs {
   readonly incomplete: string;
   readonly clean: string;
   readonly report: string;
+  /** Set in `propose` mode only: a single-line JSON array of URLs. */
+  readonly "pull-requests"?: string;
+  readonly issues?: string;
 }
 
-export const OUTPUT_NAMES: readonly (keyof Outputs)[] = ["status", "exit-code", "drift", "pending", "incomplete", "clean", "report"];
+export const OUTPUT_NAMES: readonly (keyof Outputs)[] = ["status", "exit-code", "drift", "pending", "incomplete", "clean", "report", "pull-requests", "issues"];
 
-export const outputsText = (outputs: Outputs): string => OUTPUT_NAMES.map((name) => outputLines(name, outputs[name])).join("");
+/** The output lines. An output a mode does not set is not written, so `check` mode writes the seven it always wrote. */
+export function outputsText(outputs: Outputs): string {
+  const lines: string[] = [];
+  for (const name of OUTPUT_NAMES) {
+    const value = outputs[name];
+    if (value !== undefined) lines.push(outputLines(name, value));
+  }
+  return lines.join("");
+}
 
 // ---------------------------------------------------------------------------------------------
 // Inputs and policy
@@ -220,13 +231,15 @@ export interface CliRun {
   readonly stderr: string;
   /** Standard output went over the bound and was cut. */
   readonly truncated: boolean;
+  /** The process ran past its time limit and was killed. */
+  readonly timedOut?: boolean;
 }
 
 /** Runs the CLI without a shell, reading at most `maxBytes` of its output. */
 export function runCommand(
   command: string,
   args: readonly string[],
-  options: { readonly env: NodeJS.ProcessEnv; readonly cwd: string; readonly maxBytes?: number },
+  options: { readonly env: NodeJS.ProcessEnv; readonly cwd: string; readonly maxBytes?: number; readonly timeoutMs?: number },
 ): Promise<CliRun> {
   const maxBytes = options.maxBytes ?? MAX_CLI_BYTES;
   return new Promise((resolve, reject) => {
@@ -236,6 +249,14 @@ export function runCommand(
     let outBytes = 0;
     let errBytes = 0;
     let truncated = false;
+    let timedOut = false;
+    const timer =
+      options.timeoutMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            timedOut = true;
+            child.kill("SIGKILL");
+          }, options.timeoutMs);
     child.stdout.on("data", (chunk: Buffer) => {
       if (truncated) return;
       if (outBytes + chunk.length > maxBytes) {
@@ -254,9 +275,13 @@ export function runCommand(
       err.push(chunk.length > room ? chunk.subarray(0, room) : chunk);
       errBytes += Math.min(chunk.length, room);
     });
-    child.on("error", reject);
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     child.on("close", (code) => {
-      resolve({ code, stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), truncated });
+      clearTimeout(timer);
+      resolve({ code, stdout: Buffer.concat(out).toString("utf8"), stderr: Buffer.concat(err).toString("utf8"), truncated, timedOut });
     });
   });
 }

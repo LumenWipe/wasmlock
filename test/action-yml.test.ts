@@ -66,6 +66,14 @@ describe("action.yml", () => {
       version: packageJson.version,
       package: "",
       "working-directory": ".",
+      mode: "check",
+      token: "",
+      "base-branch": "",
+      "branch-prefix": "wasmlock/",
+      labels: "",
+      "pr-limit": "5",
+      "pending-issues": "true",
+      "api-url": "${{ github.api_url }}",
     });
   });
 
@@ -98,7 +106,7 @@ describe("action.yml", () => {
     const text = read("action.yml");
     for (const line of text.split("\n")) {
       if (!line.includes("${{")) continue;
-      expect(line).toMatch(/^\s+(value|ACTION_PATH|WASMLOCK_[A-Z_]+|INPUT_[A-Z]+): \$\{\{ (inputs\.[a-z-]+|steps\.[a-z]+\.outputs\.[a-z-]+|github\.action_path) \}\}$/);
+      expect(line).toMatch(/^\s+(value|default|ACTION_PATH|WASMLOCK_[A-Z_]+|INPUT_[A-Z]+): \$\{\{ (inputs\.[a-z-]+|steps\.[a-z]+\.outputs\.[a-z-]+|github\.action_path|github\.api_url) \}\}$/);
     }
   });
 
@@ -114,6 +122,41 @@ describe("action.yml", () => {
     }
     // Nothing before the masking step receives the input.
     expect(steps[0]?.env).toBeUndefined();
+  });
+
+  test("the token is masked first and reaches only the step that masks it and the step that runs the glue, which never gives it to the CLI", () => {
+    const steps = action.runs.steps;
+    const carrying = steps.flatMap((step, index) => (step.env !== undefined && "WASMLOCK_ACTION_TOKEN" in step.env ? [index] : []));
+    expect(carrying).toEqual([1, steps.length - 1]);
+    expect(steps[1]?.run).toContain("mask.ts");
+    for (const step of steps) {
+      for (const [name, value] of Object.entries(step.env ?? {})) {
+        if (value.includes("inputs.token")) expect(name).toBe("WASMLOCK_ACTION_TOKEN");
+      }
+    }
+    // The text of the whole file: the token is named in these two places and no other.
+    expect(read("action.yml").split("inputs.token").length - 1).toBe(2);
+  });
+
+  test("the propose inputs reach the glue through the environment, one variable each", () => {
+    const run = action.runs.steps[action.runs.steps.length - 1]?.env ?? {};
+    for (const input of ["mode", "token", "base-branch", "branch-prefix", "labels", "pr-limit", "pending-issues", "api-url"]) {
+      expect(run[`WASMLOCK_ACTION_${input.toUpperCase().replaceAll("-", "_")}`], input).toBe(`\${{ inputs.${input} }}`);
+    }
+  });
+
+  test("no workflow, example or action uses pull_request_target", () => {
+    for (const file of WORKFLOWS) expect(read(file), file).not.toContain("pull_request_target");
+  });
+
+  test("the glue never runs git: it runs the CLI with the node of the runner and talks to the API", () => {
+    for (const file of readdirSync(join(ROOT, "action"))) {
+      const text = read(`action/${file}`);
+      expect(text, file).not.toMatch(/["'`]git["'`]|git push|\.git\/config|execSync|execFile|shell: true/);
+    }
+    expect(read("action/run.ts").match(/runCommand\(/g)).toHaveLength(2);
+    expect(read("action/run.ts").match(/runCommand\(process\.execPath/g)).toHaveLength(2);
+    expect(read("action/propose.ts")).not.toContain("child_process");
   });
 
   test("every uses is pinned to a full commit SHA with a version comment", () => {
