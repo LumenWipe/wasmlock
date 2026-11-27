@@ -79,6 +79,17 @@ describe("answers", () => {
     expect(s.requests[0]?.headers["content-type"]).toBe("application/json");
   });
 
+  test("a redirect is never followed, so request headers cannot leave the endpoint", async () => {
+    const inits: RequestInit[] = [];
+    const fetchImpl: FetchLike = (_url, init) => {
+      inits.push(init);
+      return Promise.resolve(networkOk());
+    };
+    const t = createRpcTransport({ url: "https://rpc.example", headers: { "x-api-key": "k" }, fetch: fetchImpl });
+    await t.getNetwork();
+    expect(inits[0]?.redirect).toBe("error");
+  });
+
   test("more than 200 keys in one call is refused by the transport", () => {
     const t = transportOf(scripted([]));
     expect(() => t.getLedgerEntries(Array.from({ length: MAX_KEYS_PER_CALL + 1 }, String))).toThrow(RangeError);
