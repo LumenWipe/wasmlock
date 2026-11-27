@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest a change or an addition.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report a vulnerability here: use the private report link on the issue chooser.
+        Do not paste secrets or RPC headers.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what stops you.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The behavior you want, as a command line, a lockfile field or a workflow, if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - CLI
+        - Lockfile
+        - Pending-upgrade rules
+        - GitHub Action
+        - Documentation
+        - Release or packaging
+    validations:
+      required: true
