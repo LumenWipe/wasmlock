@@ -1,0 +1,22 @@
+# Every bundled dependency update must be reviewed as a change to what runs in users' CI: the
+# published wasmlock package inlines the Stellar SDK and everything under it at the versions that
+# bun.lock fixes, so a bump of any of them changes the code of the next release. Read the diff of
+# the lockfile and of THIRD_PARTY_NOTICES.txt (a new package or a new license fails the build).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    # "/" covers the workflows under .github/workflows and the action.yml at the root. Dependabot
+    # updates the full commit SHA of a pinned action together with its version comment.
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

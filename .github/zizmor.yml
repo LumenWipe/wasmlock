@@ -2,8 +2,9 @@ rules:
   adhoc-packages:
     ignore:
       # The action installs wasmlock from npm by design, at an exact version given by the caller,
-      # with install scripts off. Its transitive dependencies are resolved by npm at install time;
-      # the README says so. There is no lockfile to install from in the caller's repository.
+      # with install scripts off. zizmor flags any install at run time, whatever it installs. The
+      # package has no runtime dependency: the install adds exactly that one package, and the
+      # code inlined in it is fixed by bun.lock (see "Supply chain" in the README).
       - action.yml
   self-repository:
     ignore:
