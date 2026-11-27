@@ -1,0 +1,45 @@
+{
+  "name": "wasmlock",
+  "version": "0.0.0",
+  "description": "Dependency updater for on-chain Soroban contracts: pins third-party contract code, detects upgrades, documents and proposes a re-pin.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LumenWipe/wasmlock.git"
+  },
+  "bugs": {
+    "url": "https://github.com/LumenWipe/wasmlock/issues"
+  },
+  "homepage": "https://github.com/LumenWipe/wasmlock#readme",
+  "keywords": ["stellar", "soroban", "smart-contracts", "lockfile", "upgrade"],
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "wasmlock": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "LICENSE", "README.md"],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "bun test",
+    "guard": "bun scripts/guard-names.ts",
+    "verify": "bun run typecheck && bun run lint && bun run test && bun run guard"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@types/bun": "1.3.14",
+    "@types/node": "22.19.1",
+    "eslint": "9.39.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.48.0"
+  }
+}
