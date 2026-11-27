@@ -1,0 +1,63 @@
+{
+  "contracts": [
+    {
+      "codeLedgerHint": 1,
+      "id": "CCNXBPY3W4BTYDYZNZIS2QO2L7OEPEAVILVW2UQ2HBDQKAIDLKPAREYO",
+      "imports": [
+        {
+          "module": "l",
+          "name": "1"
+        }
+      ],
+      "instanceLedgerHint": 1,
+      "interface": {
+        "digest": "sha256:176f331a577daa2a249dd9843ce1f2f3b62576b091332d2e85bab11d1fa64790",
+        "snapshot": {
+          "errors": [],
+          "events": [],
+          "functions": [
+            {
+              "inputs": [
+                {
+                  "name": "to",
+                  "type": "u32"
+                }
+              ],
+              "name": "hello",
+              "outputs": [
+                "u32"
+              ]
+            }
+          ],
+          "types": [
+            {
+              "fields": [
+                {
+                  "name": "limit",
+                  "type": "u32"
+                }
+              ],
+              "kind": "struct",
+              "name": "Config"
+            }
+          ]
+        }
+      },
+      "label": "@everyone [x](https://example.invalid/p) `a` | \u001b[2J",
+      "meta": [
+        {
+          "key": "rsver",
+          "value": "1.94.1"
+        }
+      ],
+      "pinnedAt": 1,
+      "reach": {
+        "kind": "wasm"
+      },
+      "wasmHash": "ce57ff139a0bc35296beb813cfb741c50630f3d5ebad1966aa956cd845276166"
+    }
+  ],
+  "network": "mainnet",
+  "networkId": "7ac33997544e3175d266bd022439b22cdb16508c01163f26e5cb2a3e1045a979",
+  "version": 1
+}

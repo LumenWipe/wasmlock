@@ -131,3 +131,13 @@ hash) with `"pending": ["aquarius-timelock"]`.
 The unit tests also build SYNTHETIC instances with `test/support/builders.ts`: a bare Symbol key, a
 Vec key with several kinds of parts, every value type, wrong types, duplicate keys and storage maps of
 5,000 entries. They are labelled synthetic where they appear and say nothing about any real contract.
+
+## Hostile contract
+
+`rpc/hostile.json` and `lockfile/hostile.json` are SYNTHETIC, built offline by
+`scripts/make-hostile-fixture.ts` from the test builders. The lockfile pins a benign module under a
+hostile label; the replay serves a ledger where the same contract runs a module whose meta values
+(the whole corpus of `test/support/hostile.ts` except lone surrogates, which UTF-8 cannot carry, and
+one 3,000 character value), spec names and host imports are hostile strings: mentions, links,
+images, html, backticks, escape sequences, bidirectional and zero-width characters. They exercise
+the rules of "Untrusted text" in the README, in the unit tests and in the offline CI run.

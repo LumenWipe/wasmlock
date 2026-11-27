@@ -430,6 +430,42 @@ asks the endpoint for its network passphrase and exits `4` if it does not match 
 Requests time out after `--timeout` milliseconds (default 10000). A 429 or a connection failure is
 retried once, waiting for `Retry-After` when it is at most 10 seconds.
 
+## Untrusted text
+
+The code of a contract is controlled by whoever administers it, and a pinned contract can be
+upgraded to any Wasm. Everything read from that code (meta keys and values, names in the spec, host
+import names and decoded string values of pending rules) and everything an RPC provider chooses
+(error messages, the closing time of a ledger) is untrusted. So are the `label`
+and `uses` of a lockfile, which a pull request can edit. The reports are read in terminals and CI
+logs and the `update` report is meant to be pasted as a pull request body.
+
+The policy: contract-controlled text is shown only as inert code in markdown and as escaped
+printable text in a terminal. Nothing it can write is interpreted as markdown, HTML, a mention, a
+link, an image or a control sequence.
+
+- Markdown (`diff --format md`, `report.md`): untrusted text is written only inside an inline code
+  span, with a backtick fence longer than any backtick run inside it. GitHub renders no mention,
+  link, image or HTML inside a code span. A pipe is written `\|`, so a table keeps its cells, and the
+  text holds no newline.
+- Terminal and log text (`check`, `diff`, `update` and error messages on stderr): every control
+  character (C0, DEL, C1: ESC, CR, NUL and the rest), bidirectional control, zero-width or other
+  invisible or format character, line or paragraph separator, spaces other than U+0020, private-use
+  or unassigned code point and lone surrogate is written as a visible escape such as `\u{202e}`. A
+  literal backslash is written `\\`, so an input cannot forge an escape.
+- Both keep at most 2,048 code points of one value and end with a marker such as
+  `...[truncated 97952 characters]`.
+- The neutralization happens where text is rendered, never in the data. `--json`, `report.json` and
+  the structured results hold the exact strings, and the lockfile snapshot and its digest are
+  unchanged. A program that renders that JSON itself must neutralize it itself: JSON escapes control
+  characters but leaves bidirectional and invisible characters as they are.
+
+What the lockfile stores of a contract's meta is bounded as well, so a hostile contract cannot
+bloat the lockfile or a pull request: a key longer than 256 or a value longer than 1,024 code points
+is stored truncated, with the same marker; at most 64 meta entries are stored (the keys that record
+the toolchain, the source or the build first, then the others in sorted order); and when more
+existed one more entry, `wasmlock.meta.dropped`, records how many were left out. The validator holds
+a lockfile to these bounds.
+
 ## Development
 
 ```
@@ -439,6 +475,8 @@ bun run verify
 
 `bun scripts/strip-wasm.ts` writes stripped Wasm fixtures, and `bun scripts/make-fixture-lockfile.ts`
 writes the lockfiles and the replay data that let `diff` run offline (see `test/fixtures/README.md`).
+`bun scripts/make-hostile-fixture.ts` rebuilds the synthetic hostile contract the tests and the CI
+run use.
 `bun scripts/record-fixtures.ts` records the RPC fixtures from public mainnet and
 `bun scripts/record-upgrades.ts` the upgrade events, transactions and accounts (both opt-in, never
 run in CI). `bun scripts/make-pending-fixture.ts` rebuilds the reconstructed pending state. `WASMLOCK_LIVE=1 bun test` also runs the tests that read the real network.
