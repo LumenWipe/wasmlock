@@ -301,3 +301,19 @@ describe("the published types", () => {
     expect(seen.size).toBeGreaterThan(10);
   });
 });
+
+describe("the version of the bundle", () => {
+  const version = (JSON.parse(text(join(ROOT, "package.json"))) as { version: string }).version;
+
+  test("the built bundle reports the version it was built from, not one it reads when it runs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "wasmlock-version-"));
+    buildInto(dir);
+    const run = (): string => execFileSync("node", [join(dir, "dist", "cli.js"), "--version"], { encoding: "utf8" });
+    expect(run()).toBe(`${version}\n`);
+    // Changing the package.json next to the bundle changes nothing: the version is inlined.
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "wasmlock", version: "9.9.9" }));
+    expect(run()).toBe(`${version}\n`);
+    expect(text(join(dir, "dist", "cli.js"))).toContain(JSON.stringify(version));
+    expect(execFileSync("node", [join(dir, "dist", "cli.js"), "-V"], { encoding: "utf8" })).toBe(`${version}\n`);
+  }, 120_000);
+});

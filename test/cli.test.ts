@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { startReplayServer, type ReplayServer } from "./support/replay-server.ts";
 
@@ -23,6 +24,21 @@ describe("cli", () => {
     expect(run("frobnicate").code).toBe(4);
     expect(run().code).toBe(0);
   });
+});
+
+describe("--version", () => {
+  const version = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
+  test("--version and -V print the version of package.json on one line and exit 0", () => {
+    for (const flag of ["--version", "-V"]) {
+      const r = run(flag);
+      expect(r.code).toBe(0);
+      expect(r.out).toBe(`${version}\n`);
+      expect(r.err).toBe("");
+    }
+  }, 60_000);
+  test("the help lists the flag", () => {
+    expect(run("--help").out).toContain("--version | -V");
+  }, 60_000);
 });
 
 describe("check", () => {

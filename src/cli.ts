@@ -18,11 +18,13 @@ import { isNetwork } from "./network.ts";
 import { createRpcTransport, DEFAULT_TIMEOUT_MS, type RpcTransport } from "./rpc.ts";
 import { loadRules, RULES_FILE_NAME, RULE_NAME } from "./rules.ts";
 import { planUpdate } from "./update.ts";
+import { VERSION } from "./version.ts";
 import { formatUpdateJson, formatUpdateMarkdown, formatUpdateText, isUpdateFormat } from "./update-report.ts";
 
 const DEFAULT_REPORT_DIR = "wasmlock-report/";
 
 const USAGE = `usage: wasmlock <command>
+       wasmlock --version | -V   print the version of wasmlock and exit
 
 commands:
   validate [file]   check that a lockfile (default ${LOCKFILE_NAME}) is well formed
@@ -381,6 +383,10 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command === "diff") return diff(rest);
   if (command === "add") return add(rest);
   if (command === "update") return update(rest);
+  if (command === "--version" || command === "-V") {
+    process.stdout.write(`${VERSION}\n`);
+    return EXIT.clean;
+  }
   if (command === undefined || command === "--help" || command === "-h") {
     process.stdout.write(USAGE);
     return EXIT.clean;
