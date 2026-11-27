@@ -3,6 +3,7 @@ import { codeKey, DecodeError, decodeCodeEntryWithBytes } from "./ledger.ts";
 import type { ContractEntry, Reach } from "./lockfile.ts";
 import { snapshotFromWasm, SpecError, type WasmInterface } from "./spec.ts";
 import { WasmError } from "./wasm.ts";
+import { compose, msg, untrusted } from "./untrusted.ts";
 
 /** Everything a pin records about the code a contract runs, every value read from the ledger. */
 export interface LiveCode {
@@ -42,7 +43,7 @@ export function readLiveCode(result: ContractResult, ledger: number | null, read
     wasm = snapshotFromWasm(decoded.code);
   } catch (error) {
     if (error instanceof DecodeError || error instanceof WasmError || error instanceof SpecError) {
-      return incomplete(`the live code cannot be read: ${error.message}`);
+      return incomplete(compose(msg`the live code cannot be read: ${untrusted(error.message)}`));
     }
     throw error;
   }

@@ -90,6 +90,26 @@ jobs:
           cmp "$RUNNER_TEMP/pins.json" test/fixtures/lockfile/update-soroswap.golden.json
           test -s "$RUNNER_TEMP/report/report.md"
           test -s "$RUNNER_TEMP/report/report.json"
+      - name: A hostile contract is rendered inert, offline (no escape character, no mention outside code)
+        run: |
+          cp test/fixtures/lockfile/hostile.json "$RUNNER_TEMP/hostile.json"
+          node test/support/replay-run.ts test/fixtures/rpc/hostile.json -- update --lockfile "$RUNNER_TEMP/hostile.json" --report-dir "$RUNNER_TEMP/hostile-report" > "$RUNNER_TEMP/hostile-update.txt"
+          set +e
+          node test/support/replay-run.ts test/fixtures/rpc/hostile.json -- diff CCNXBPY3W4BTYDYZNZIS2QO2L7OEPEAVILVW2UQ2HBDQKAIDLKPAREYO --format md --lockfile test/fixtures/lockfile/hostile.json > "$RUNNER_TEMP/hostile-diff.md"
+          code=$?
+          set -e
+          test "$code" -eq 1
+          node -e '
+            const fs = require("fs");
+            for (const file of process.argv.slice(1)) {
+              const text = fs.readFileSync(file, "utf8");
+              if (/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u200b-\u200f\ufeff]/.test(text)) { console.error(file, "holds a control or invisible character"); process.exit(1); }
+              if (file.endsWith(".md")) {
+                const outside = text.replace(/(`+)[^]*?\1/g, "");
+                if (/@|<|!\[|\]\(/.test(outside)) { console.error(file, "holds a mention, html or a link outside a code span"); process.exit(1); }
+              }
+            }
+          ' "$RUNNER_TEMP/hostile-update.txt" "$RUNNER_TEMP/hostile-report/report.md" "$RUNNER_TEMP/hostile-diff.md"
       - name: A broken lockfile exits 4
         run: |
           set +e

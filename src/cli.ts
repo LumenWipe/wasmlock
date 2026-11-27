@@ -13,6 +13,7 @@ import { EXIT } from "./exit.ts";
 import { canonicalJson } from "./json.ts";
 import { emptyLockfile, FUNCTION_NAME, LOCKFILE_NAME, parseLockfile, serializeLockfile, type Lockfile } from "./lockfile.ts";
 import { isContractAddress } from "./strkey.ts";
+import { forTerminal, linesForTerminal, textForTerminal } from "./untrusted.ts";
 import { isNetwork } from "./network.ts";
 import { createRpcTransport, DEFAULT_TIMEOUT_MS, type RpcTransport } from "./rpc.ts";
 import { loadRules, RULES_FILE_NAME, RULE_NAME } from "./rules.ts";
@@ -90,7 +91,8 @@ configuration error. update never exits 1: whether the change is acceptable is t
 `;
 
 function fail(message: string): number {
-  process.stderr.write(`${message}\n`);
+  // An error message can echo a lockfile value, a ledger value or an RPC answer: never write it raw.
+  process.stderr.write(`${linesForTerminal(message)}\n`);
   return EXIT.usage;
 }
 
@@ -197,7 +199,7 @@ async function diff(args: readonly string[]): Promise<number> {
     if (wantPending) {
       const outcome = await diffPending(lockfile, contractId, transport, uses, rules);
       if (outcome.kind === "none") {
-        process.stderr.write(`${outcome.message}\n`);
+        process.stderr.write(`${linesForTerminal(outcome.message)}\n`);
         return outcome.exitCode;
       }
       process.stdout.write(formatDiff(outcome.report, format));
@@ -277,18 +279,18 @@ async function add(args: readonly string[]): Promise<number> {
       return fail(`${contractId} is a Stellar Asset Contract: it has no Wasm code to pin, so wasmlock does not pin it`);
     }
     if (result.status === "incomplete") {
-      process.stderr.write(`${contractId} could not be read completely; nothing was written:\n${result.reasons.map((reason) => `  ${reason}`).join("\n")}\n`);
+      process.stderr.write(`${contractId} could not be read completely; nothing was written:\n${result.reasons.map((reason) => `  ${textForTerminal(reason)}`).join("\n")}\n`);
       return EXIT.incomplete;
     }
-    for (const note of result.notes) process.stderr.write(`note: ${note}\n`);
-    for (const warning of result.warnings) process.stderr.write(`warning: ${warning}\n`);
+    for (const note of result.notes) process.stderr.write(`note: ${textForTerminal(note)}\n`);
+    for (const warning of result.warnings) process.stderr.write(`warning: ${textForTerminal(warning)}\n`);
     const { entry } = result;
     if (values["dry-run"] === true) {
       process.stdout.write(canonicalJson(entry));
       return EXIT.clean;
     }
     writeFileAtomic(path, serializeLockfile(result.lockfile));
-    const label = entry.label === undefined ? "" : ` (${entry.label})`;
+    const label = entry.label === undefined ? "" : ` (${forTerminal(entry.label)})`;
     process.stdout.write(
       `${result.replaced ? "replaced" : "added"} ${entry.id}${label} in ${path}\n` +
         `  code hash ${entry.wasmHash}\n  pinned at ledger ${String(entry.pinnedAt)} (code last modified ${String(entry.codeLedgerHint)}, instance ${String(entry.instanceLedgerHint)})\n` +

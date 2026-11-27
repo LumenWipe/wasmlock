@@ -1,5 +1,6 @@
 import { canonicalJson } from "./json.ts";
 import type { MetaEntry, ImportEntry } from "./lockfile.ts";
+import { compose, joinMessages, msg, trusted, untrusted, type Message } from "./untrusted.ts";
 import {
   compareNames,
   reachableFrom,
@@ -51,6 +52,10 @@ export interface InterfaceChange {
   /** A stable machine-readable kind, such as `removed` or `field-retyped`. */
   readonly change: string;
   readonly classification: Classification;
+  /**
+   * For a person. It holds names and values read from the contract's code, so it is data: a
+   * formatter never writes it as it is but through `messageForTerminal` or `messageForMarkdown`.
+   */
   readonly message: string;
   /** The value before and after (an item, a signature or a string). Absent for an addition or removal. */
   readonly old?: unknown;
@@ -93,33 +98,43 @@ export function assertUsesKnown(snapshot: Snapshot, uses: readonly string[] | un
 
 const same = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b);
 
-function signature(fn: FunctionItem): string {
-  const inputs = fn.inputs.map((input) => `${input.name}: ${input.type}`).join(", ");
-  return `${fn.name}(${inputs}) -> ${fn.outputs[0] ?? "()"}`;
+/**
+ * Every name and type below was read from the contract's code, so it is an untrusted part of a
+ * message. The fixed words around it are trusted. See `src/untrusted.ts`.
+ */
+const un = untrusted;
+const fx = trusted;
+
+function signature(fn: FunctionItem): Message {
+  const inputs = joinMessages(
+    fn.inputs.map((input) => msg`${un(input.name)}: ${un(input.type)}`),
+    ", ",
+  );
+  return msg`${un(fn.name)}(${inputs}) -> ${un(fn.outputs[0] ?? "()")}`;
 }
 
 /** What differs between two versions of one function, in words. */
-function functionDifferences(oldFn: FunctionItem, newFn: FunctionItem): string[] {
-  const out: string[] = [];
+function functionDifferences(oldFn: FunctionItem, newFn: FunctionItem): Message[] {
+  const out: Message[] = [];
   if (oldFn.inputs.length !== newFn.inputs.length) {
-    out.push(`argument count ${String(oldFn.inputs.length)} -> ${String(newFn.inputs.length)}`);
+    out.push(msg`argument count ${oldFn.inputs.length} -> ${newFn.inputs.length}`);
   } else {
     const sameSet =
       !same(oldFn.inputs, newFn.inputs) &&
       same([...oldFn.inputs].sort((a, b) => compareNames(a.name, b.name)), [...newFn.inputs].sort((a, b) => compareNames(a.name, b.name)));
-    if (sameSet) out.push("arguments reordered");
+    if (sameSet) out.push(msg`arguments reordered`);
     else {
       oldFn.inputs.forEach((input, index) => {
         const next = newFn.inputs[index];
         if (next === undefined) return;
-        if (input.name !== next.name) out.push(`argument ${String(index + 1)} renamed ${input.name} -> ${next.name}`);
-        if (input.type !== next.type) out.push(`argument ${next.name} type ${input.type} -> ${next.type}`);
+        if (input.name !== next.name) out.push(msg`argument ${index + 1} renamed ${un(input.name)} -> ${un(next.name)}`);
+        if (input.type !== next.type) out.push(msg`argument ${un(next.name)} type ${un(input.type)} -> ${un(next.type)}`);
       });
     }
   }
   const oldOut = oldFn.outputs[0] ?? "()";
   const newOut = newFn.outputs[0] ?? "()";
-  if (oldOut !== newOut) out.push(`return type ${oldOut} -> ${newOut}`);
+  if (oldOut !== newOut) out.push(msg`return type ${un(oldOut)} -> ${un(newOut)}`);
   return out;
 }
 
@@ -156,7 +171,9 @@ function seriousness(rules: Rules): Classification {
   return rules.declared ? "breaking" : "potentially-breaking";
 }
 
-const undeclaredNote = (rules: Rules): string => (rules.declared ? "" : "; uses is not declared, so every function counts as used");
+const undeclaredNote = (rules: Rules): Message => msg`${trusted(rules.declared ? "" : "; uses is not declared, so every function counts as used")}`;
+const notReachable: Message = msg` (not reachable from a used function)`;
+const whyOf = (reachable: boolean, rules: Rules): Message => (reachable ? undeclaredNote(rules) : notReachable);
 
 function diffFunctions(oldS: Snapshot, newS: Snapshot, rules: Rules): InterfaceChange[] {
   const out: InterfaceChange[] = [];
@@ -164,7 +181,7 @@ function diffFunctions(oldS: Snapshot, newS: Snapshot, rules: Rules): InterfaceC
   const newMap = byName(newS.functions);
   for (const [name, fn] of newMap) {
     if (!oldMap.has(name)) {
-      out.push({ area: "function", name, change: "added", classification: "informational", message: `function added: ${signature(fn)}`, new: fn });
+      out.push({ area: "function", name, change: "added", classification: "informational", message: compose(msg`function added: ${signature(fn)}`), new: fn });
     }
   }
   for (const [name, fn] of oldMap) {
@@ -176,20 +193,18 @@ function diffFunctions(oldS: Snapshot, newS: Snapshot, rules: Rules): InterfaceC
         name,
         change: "removed",
         classification: isUsed ? seriousness(rules) : "non-breaking",
-        message: isUsed
-          ? `function removed: ${signature(fn)}${undeclaredNote(rules)}`
-          : `function removed: ${signature(fn)} (not in uses)`,
+        message: compose(isUsed ? msg`function removed: ${signature(fn)}${undeclaredNote(rules)}` : msg`function removed: ${signature(fn)} (not in uses)`),
         old: fn,
       });
     } else if (!same(fn, next)) {
       const isUsed = used(rules, name);
-      const differences = functionDifferences(fn, next).join("; ");
+      const differences = joinMessages(functionDifferences(fn, next), "; ");
       out.push({
         area: "function",
         name,
         change: "changed",
         classification: isUsed ? seriousness(rules) : "non-breaking",
-        message: `function changed: ${differences}${isUsed ? undeclaredNote(rules) : " (not in uses)"}`,
+        message: compose(msg`function changed: ${differences}${isUsed ? undeclaredNote(rules) : msg` (not in uses)`}`),
         old: fn,
         new: next,
       });
@@ -209,7 +224,7 @@ function paramChanges(
   const out: InterfaceChange[] = [];
   const oldMap = byName(oldList);
   const newMap = byName(newList);
-  const why = reachable ? undeclaredNote(rules) : " (not reachable from a used function)";
+  const why = whyOf(reachable, rules);
   const hit: Classification = reachable ? seriousness(rules) : "non-breaking";
   for (const [name, param] of newMap) {
     if (!oldMap.has(name)) {
@@ -219,7 +234,7 @@ function paramChanges(
         member: name,
         change: `${what}-added`,
         classification: reachable ? seriousness(rules) : "informational",
-        message: `${owner}: ${what} ${name} added (${param.type})${why}`,
+        message: compose(msg`${un(owner)}: ${fx(what)} ${un(name)} added (${un(param.type)})${why}`),
         new: param,
       });
     }
@@ -227,7 +242,7 @@ function paramChanges(
   for (const [name, param] of oldMap) {
     const next = newMap.get(name);
     if (next === undefined) {
-      out.push({ area: "type", name: owner, member: name, change: `${what}-removed`, classification: hit, message: `${owner}: ${what} ${name} removed (${param.type})${why}`, old: param });
+      out.push({ area: "type", name: owner, member: name, change: `${what}-removed`, classification: hit, message: compose(msg`${un(owner)}: ${fx(what)} ${un(name)} removed (${un(param.type)})${why}`), old: param });
     } else if (next.type !== param.type) {
       out.push({
         area: "type",
@@ -235,7 +250,7 @@ function paramChanges(
         member: name,
         change: `${what}-retyped`,
         classification: hit,
-        message: `${owner}: ${what} ${name} type ${param.type} -> ${next.type}${why}`,
+        message: compose(msg`${un(owner)}: ${fx(what)} ${un(name)} type ${un(param.type)} -> ${un(next.type)}${why}`),
         old: param,
         new: next,
       });
@@ -249,9 +264,10 @@ function unionChanges(oldItem: UnionItem, newItem: UnionItem, reachable: boolean
   const oldMap = byName<UnionCase>(oldItem.cases);
   const newMap = byName<UnionCase>(newItem.cases);
   const owner = oldItem.name;
-  const why = reachable ? undeclaredNote(rules) : " (not reachable from a used function)";
+  const why = whyOf(reachable, rules);
   const hit: Classification = reachable ? seriousness(rules) : "non-breaking";
-  const describe = (c: UnionCase): string => (c.types.length === 0 ? c.name : `${c.name}(${c.types.join(",")})`);
+  const describe = (c: UnionCase): Message =>
+    c.types.length === 0 ? msg`${un(c.name)}` : msg`${un(c.name)}(${joinMessages(c.types.map((type) => msg`${un(type)}`), ",")})`;
   for (const [name, unionCase] of newMap) {
     if (!oldMap.has(name)) {
       out.push({
@@ -260,9 +276,11 @@ function unionChanges(oldItem: UnionItem, newItem: UnionItem, reachable: boolean
         member: name,
         change: "case-added",
         classification: reachable ? "may-break-matchers" : "informational",
-        message: reachable
-          ? `${owner}: case ${describe(unionCase)} added (may break exhaustive matchers)`
-          : `${owner}: case ${describe(unionCase)} added (not reachable from a used function)`,
+        message: compose(
+          reachable
+            ? msg`${un(owner)}: case ${describe(unionCase)} added (may break exhaustive matchers)`
+            : msg`${un(owner)}: case ${describe(unionCase)} added${notReachable}`,
+        ),
         new: unionCase,
       });
     }
@@ -270,7 +288,7 @@ function unionChanges(oldItem: UnionItem, newItem: UnionItem, reachable: boolean
   for (const [name, unionCase] of oldMap) {
     const next = newMap.get(name);
     if (next === undefined) {
-      out.push({ area: "type", name: owner, member: name, change: "case-removed", classification: hit, message: `${owner}: case ${describe(unionCase)} removed${why}`, old: unionCase });
+      out.push({ area: "type", name: owner, member: name, change: "case-removed", classification: hit, message: compose(msg`${un(owner)}: case ${describe(unionCase)} removed${why}`), old: unionCase });
     } else if (!same(unionCase.types, next.types)) {
       out.push({
         area: "type",
@@ -278,7 +296,7 @@ function unionChanges(oldItem: UnionItem, newItem: UnionItem, reachable: boolean
         member: name,
         change: "case-retyped",
         classification: hit,
-        message: `${owner}: case ${name} payload ${describe(unionCase)} -> ${describe(next)}${why}`,
+        message: compose(msg`${un(owner)}: case ${un(name)} payload ${describe(unionCase)} -> ${describe(next)}${why}`),
         old: unionCase,
         new: next,
       });
@@ -298,18 +316,18 @@ function codeChanges(
   const out: InterfaceChange[] = [];
   const oldMap = byName(oldCases);
   const newMap = byName(newCases);
-  const why = reachable ? undeclaredNote(rules) : " (not reachable from a used function)";
+  const why = whyOf(reachable, rules);
   const hit: Classification = reachable ? seriousness(rules) : "non-breaking";
   const label = area === "error" ? "code" : "case";
   for (const [name, enumCase] of newMap) {
     if (!oldMap.has(name)) {
-      out.push({ area, name: owner, member: name, change: `${label}-added`, classification: "informational", message: `${owner}: ${label} ${name}=${String(enumCase.value)} added`, new: enumCase });
+      out.push({ area, name: owner, member: name, change: `${label}-added`, classification: "informational", message: compose(msg`${un(owner)}: ${fx(label)} ${un(name)}=${enumCase.value} added`), new: enumCase });
     }
   }
   for (const [name, enumCase] of oldMap) {
     const next = newMap.get(name);
     if (next === undefined) {
-      out.push({ area, name: owner, member: name, change: `${label}-removed`, classification: hit, message: `${owner}: ${label} ${name}=${String(enumCase.value)} removed${why}`, old: enumCase });
+      out.push({ area, name: owner, member: name, change: `${label}-removed`, classification: hit, message: compose(msg`${un(owner)}: ${fx(label)} ${un(name)}=${enumCase.value} removed${why}`), old: enumCase });
     } else if (next.value !== enumCase.value) {
       out.push({
         area,
@@ -317,7 +335,7 @@ function codeChanges(
         member: name,
         change: `${label}-renumbered`,
         classification: hit,
-        message: `${owner}: ${label} ${name} renumbered ${String(enumCase.value)} -> ${String(next.value)}${why}`,
+        message: compose(msg`${un(owner)}: ${fx(label)} ${un(name)} renumbered ${enumCase.value} -> ${next.value}${why}`),
         old: enumCase,
         new: next,
       });
@@ -343,7 +361,7 @@ function diffTypes(oldS: Snapshot, newS: Snapshot, rules: Rules): { changes: Int
       name,
       change: "added",
       classification: "informational",
-      message: `${def.kind === "error" ? "error enum" : def.kind} added: ${name}`,
+      message: compose(msg`${fx(def.kind === "error" ? "error enum" : def.kind)} added: ${un(name)}`),
       new: def.item,
     });
   }
@@ -360,7 +378,7 @@ function diffTypes(oldS: Snapshot, newS: Snapshot, rules: Rules): { changes: Int
           name,
           change: "removed",
           classification: reachable ? seriousness(rules) : "non-breaking",
-          message: `${oldDef.kind === "error" ? "error enum" : oldDef.kind} ${name} removed from the spec but still referenced by the new signatures${reachable ? undeclaredNote(rules) : ""}`,
+          message: compose(msg`${fx(oldDef.kind === "error" ? "error enum" : oldDef.kind)} ${un(name)} removed from the spec but still referenced by the new signatures${reachable ? undeclaredNote(rules) : msg``}`),
           old: oldDef.item,
         });
       }
@@ -373,7 +391,7 @@ function diffTypes(oldS: Snapshot, newS: Snapshot, rules: Rules): { changes: Int
         name,
         change: "kind-changed",
         classification: reachable ? seriousness(rules) : "non-breaking",
-        message: `${name} changed from ${oldDef.kind} to ${newDef.kind}${reachable ? undeclaredNote(rules) : " (not reachable from a used function)"}`,
+        message: compose(msg`${un(name)} changed from ${fx(oldDef.kind)} to ${fx(newDef.kind)}${whyOf(reachable, rules)}`),
         old: oldDef.item,
         new: newDef.item,
       });
@@ -397,24 +415,28 @@ function diffEvents(oldS: Snapshot, newS: Snapshot): InterfaceChange[] {
   const out: InterfaceChange[] = [];
   const oldMap = byName<EventItem>(oldS.events);
   const newMap = byName<EventItem>(newS.events);
-  const note = "events are never classified as breaking: the tool does not know what is indexed";
+  const note = msg`events are never classified as breaking: the tool does not know what is indexed`;
   for (const [name, event] of newMap) {
-    if (!oldMap.has(name)) out.push({ area: "event", name, change: "added", classification: "informational", message: `event added: ${describeEvent(event)}`, new: event });
+    if (!oldMap.has(name)) out.push({ area: "event", name, change: "added", classification: "informational", message: compose(msg`event added: ${describeEvent(event)}`), new: event });
   }
   for (const [name, event] of oldMap) {
     const next = newMap.get(name);
     if (next === undefined) {
-      out.push({ area: "event", name, change: "removed", classification: "informational", message: `event removed: ${describeEvent(event)} (${note})`, old: event });
+      out.push({ area: "event", name, change: "removed", classification: "informational", message: compose(msg`event removed: ${describeEvent(event)} (${note})`), old: event });
     } else if (!same(event, next)) {
-      out.push({ area: "event", name, change: "changed", classification: "informational", message: `event changed: ${describeEvent(event)} -> ${describeEvent(next)} (${note})`, old: event, new: next });
+      out.push({ area: "event", name, change: "changed", classification: "informational", message: compose(msg`event changed: ${describeEvent(event)} -> ${describeEvent(next)} (${note})`), old: event, new: next });
     }
   }
   return out;
 }
 
-function describeEvent(event: EventItem): string {
-  const params = event.params.map((param) => `${param.location === "topic" ? "#topic " : ""}${param.name}: ${param.type}`).join(", ");
-  return `${event.name} prefix=[${event.prefixTopics.join(",")}] data=${event.dataFormat} { ${params} }`;
+function describeEvent(event: EventItem): Message {
+  const params = joinMessages(
+    event.params.map((param) => msg`${fx(param.location === "topic" ? "#topic " : "")}${un(param.name)}: ${un(param.type)}`),
+    ", ",
+  );
+  const prefix = joinMessages(event.prefixTopics.map((topic) => msg`${un(topic)}`), ",");
+  return msg`${un(event.name)} prefix=[${prefix}] data=${fx(event.dataFormat)} { ${params} }`;
 }
 
 const AREA_ORDER: readonly Area[] = ["function", "type", "error", "event", "meta", "import"];
@@ -462,12 +484,12 @@ export function diffMeta(oldMeta: readonly MetaEntry[], newMeta: readonly MetaEn
   const newMap = new Map(newMeta.map((entry) => [entry.key, entry.value]));
   const flag = (key: string): { readonly notable?: true } => (isNotableMetaKey(key) ? { notable: true } : {});
   for (const [key, value] of newMap) {
-    if (!oldMap.has(key)) out.push({ area: "meta", name: key, change: "added", classification: "informational", message: `meta ${key} added: ${value}`, new: value, ...flag(key) });
+    if (!oldMap.has(key)) out.push({ area: "meta", name: key, change: "added", classification: "informational", message: compose(msg`meta ${un(key)} added: ${un(value)}`), new: value, ...flag(key) });
   }
   for (const [key, value] of oldMap) {
     const next = newMap.get(key);
-    if (next === undefined) out.push({ area: "meta", name: key, change: "removed", classification: "informational", message: `meta ${key} removed (was ${value})`, old: value, ...flag(key) });
-    else if (next !== value) out.push({ area: "meta", name: key, change: "changed", classification: "informational", message: `meta ${key}: ${value} -> ${next}`, old: value, new: next, ...flag(key) });
+    if (next === undefined) out.push({ area: "meta", name: key, change: "removed", classification: "informational", message: compose(msg`meta ${un(key)} removed (was ${un(value)})`), old: value, ...flag(key) });
+    else if (next !== value) out.push({ area: "meta", name: key, change: "changed", classification: "informational", message: compose(msg`meta ${un(key)}: ${un(value)} -> ${un(next)}`), old: value, new: next, ...flag(key) });
   }
   return sortChanges(out);
 }
@@ -475,14 +497,15 @@ export function diffMeta(oldMeta: readonly MetaEntry[], newMeta: readonly MetaEn
 /** Host import differences, by name. Informational: an import list says nothing about behavior. */
 export function diffImports(oldImports: readonly ImportEntry[], newImports: readonly ImportEntry[]): InterfaceChange[] {
   const id = (entry: ImportEntry): string => `${entry.module}.${entry.name}`;
+  const described = (entry: ImportEntry): Message => msg`${un(entry.module)}.${un(entry.name)}`;
   const oldIds = new Set(oldImports.map(id));
   const newIds = new Set(newImports.map(id));
   const out: InterfaceChange[] = [];
   for (const entry of newImports) {
-    if (!oldIds.has(id(entry))) out.push({ area: "import", name: id(entry), change: "added", classification: "informational", message: `host import added: ${id(entry)}`, new: entry });
+    if (!oldIds.has(id(entry))) out.push({ area: "import", name: id(entry), change: "added", classification: "informational", message: compose(msg`host import added: ${described(entry)}`), new: entry });
   }
   for (const entry of oldImports) {
-    if (!newIds.has(id(entry))) out.push({ area: "import", name: id(entry), change: "removed", classification: "informational", message: `host import removed: ${id(entry)}`, old: entry });
+    if (!newIds.has(id(entry))) out.push({ area: "import", name: id(entry), change: "removed", classification: "informational", message: compose(msg`host import removed: ${described(entry)}`), old: entry });
   }
   return sortChanges(out);
 }

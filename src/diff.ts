@@ -17,6 +17,7 @@ import type { RpcTransport } from "./rpc.ts";
 import type { Rule } from "./rules.ts";
 import { snapshotFromWasm, SpecError, type WasmInterface } from "./spec.ts";
 import { WasmError } from "./wasm.ts";
+import { compose, msg, untrusted } from "./untrusted.ts";
 
 /**
  * Printed in every report, in every format. The spec is whatever the contract's author put in a
@@ -219,7 +220,7 @@ export async function diffContract(
     live = snapshotFromWasm(decoded.code);
   } catch (error) {
     if (error instanceof DecodeError || error instanceof WasmError || error instanceof SpecError) {
-      return incompleteReport(base, [`the live code cannot be read: ${error.message}`]);
+      return incompleteReport(base, [compose(msg`the live code cannot be read: ${untrusted(error.message)}`)]);
     }
     throw error;
   }

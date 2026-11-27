@@ -50,3 +50,4 @@ export {
   VALUE_TYPES,
 } from "./rules.ts";
 export type { FireWhen, KeyPart, KeyRead, KeySpec, Rule, ValueType } from "./rules.ts";
+export { clip, forMarkdown, forTerminal, linesForTerminal } from "./untrusted.ts";

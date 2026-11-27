@@ -15,7 +15,9 @@ import {
 } from "./snapshot.ts";
 import { isReservedTypeName, MAX_TYPE_DEPTH, UDT_NAME } from "./typestring.ts";
 import { parseWasm, type ImportRef } from "./wasm.ts";
-import type { MetaEntry } from "./lockfile.ts";
+import { META_DROPPED_KEY, META_ENTRIES_MAX, META_KEY_MAX, META_VALUE_MAX, type MetaEntry } from "./lockfile.ts";
+import { isNotableMetaKey } from "./interface-diff.ts";
+import { clip } from "./untrusted.ts";
 
 /** The spec or meta bytes do not decode, or do not describe a coherent interface. */
 export class SpecError extends Error {
@@ -258,18 +260,36 @@ export function normalizeSpec(entries: readonly xdr.ScSpecEntry[]): Snapshot {
  * Normalizes the meta entries into sorted key and value pairs. A key that repeats has its values
  * joined with a newline in order of appearance: meta is informational and must not make a
  * contract unreadable.
+ *
+ * Meta is free-form text that the contract's admin controls, so what is kept is bounded: a key is
+ * clipped to {@link META_KEY_MAX} code points and a value to {@link META_VALUE_MAX} (each with a
+ * visible marker of what was dropped), and at most {@link META_ENTRIES_MAX} entries are kept: the
+ * keys that record the toolchain, the source or the build first, then the others in sorted order.
+ * When entries were left out, one entry under {@link META_DROPPED_KEY} says how many. Deterministic:
+ * the same module always gives the same result.
  */
 export function normalizeMeta(entries: readonly xdr.ScMetaEntry[]): MetaEntry[] {
   const byKey = new Map<string, string[]>();
+  let dropped = 0;
   for (const entry of entries) {
-    const key = nonEmpty(entry.v0.key, "a meta key");
+    const rawKey = nonEmpty(entry.v0.key, "a meta key");
+    const key = clip(rawKey, META_KEY_MAX);
     const value = text(entry.v0.val, `the value of meta key "${key}"`);
     const values = byKey.get(key);
     if (values === undefined) byKey.set(key, [value]);
     else values.push(value);
   }
-  return [...byKey.entries()].map(([key, values]) => ({ key, value: values.join("\n") })).sort((a, b) => compareNames(a.key, b.key));
+  // A key that is the tool's own record of what it left out cannot be a contract's: it is dropped.
+  if (byKey.delete(META_DROPPED_KEY)) dropped += 1;
+  const all = [...byKey.entries()].map(([key, values]) => ({ key, value: clip(values.join("\n"), META_VALUE_MAX) })).sort((a, b) => compareNames(a.key, b.key));
+  if (all.length <= META_ENTRIES_MAX) return dropped === 0 ? all : [...all, droppedEntry(dropped)].sort((a, b) => compareNames(a.key, b.key));
+  const notable = all.filter((entry) => isNotableMetaKey(entry.key)).slice(0, META_ENTRIES_MAX);
+  const others = all.filter((entry) => !isNotableMetaKey(entry.key)).slice(0, META_ENTRIES_MAX - notable.length);
+  const kept = [...notable, ...others].sort((a, b) => compareNames(a.key, b.key));
+  return [...kept, droppedEntry(dropped + all.length - kept.length)].sort((a, b) => compareNames(a.key, b.key));
 }
+
+const droppedEntry = (count: number): MetaEntry => ({ key: META_DROPPED_KEY, value: `${String(count)} more meta ${count === 1 ? "entry was" : "entries were"} not stored` });
 
 /** Everything the lockfile and the diff read from a module's bytes. */
 export interface WasmInterface {
