@@ -94,6 +94,22 @@ describe("a drifted contract", () => {
     }
   }, 120_000);
 
+  test("a label that cannot be added is a warning: the pull request stays and the run passes", async () => {
+    const { fake, ws } = await aquarius();
+    fake.inject({ match: /POST .*\/issues\/\d+\/labels$/, status: 403, body: { message: "Resource not accessible by integration" } });
+    const result = await propose(fake, ws, pkg, { ...rpc(), WASMLOCK_ACTION_LABELS: "dependencies" });
+    try {
+      expect(result.code).toBe(0);
+      expect(fake.pulls()).toHaveLength(1);
+      expect(fake.pulls()[0]?.labels).toEqual([]);
+      expect(result.stdout).toContain("::warning title=wasmlock propose::CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK the labels could not be added to the pull request");
+      expect(summaryOf(result)).toContain("the labels could not be added");
+      expect(parseOutputs(result.outputs)["pull-requests"]).toBe(JSON.stringify([`${fake.url}/${REPOSITORY}/pull/1`]));
+    } finally {
+      result.dispose();
+    }
+  }, 120_000);
+
   test("a second run against the same state performs only reads", async () => {
     const { fake, ws } = await aquarius();
     const first = await propose(fake, ws, pkg, rpc());
