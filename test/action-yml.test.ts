@@ -159,6 +159,17 @@ describe("action.yml", () => {
     expect(read("action/propose.ts")).not.toContain("child_process");
   });
 
+  test("the example of the propose mode asks for exactly the three permissions and never persists credentials", () => {
+    const example = Bun.YAML.parse(read("examples/propose.yml")) as { permissions: Record<string, string>; jobs: Record<string, { steps: (Step & { with?: Record<string, unknown> })[] }> };
+    expect(example.permissions).toEqual({ contents: "write", "pull-requests": "write", issues: "write" });
+    const steps = Object.values(example.jobs).flatMap((job) => job.steps);
+    expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["persist-credentials"]).toBe(false);
+    const ours = steps.find((step) => step.uses?.startsWith("LumenWipe/wasmlock@"));
+    expect(ours?.with).toMatchObject({ mode: "propose", "fail-on": "incomplete", token: "${{ secrets.WASMLOCK_TOKEN }}" });
+    expect(ours?.uses).toMatch(/@0{40}$/);
+    expect(read("examples/propose.yml")).toContain("concurrency:");
+  });
+
   test("every uses is pinned to a full commit SHA with a version comment", () => {
     for (const file of WORKFLOWS) {
       const lines = read(file).split("\n").filter((line) => /^\s*(- )?uses:/.test(line));

@@ -675,7 +675,17 @@ visible. Add `incomplete` to `fail-on` to make it fail. GitHub shows at most 10 
 each level per step, so the tenth says how many more there are; the summary lists the first 200
 contracts that are not clean and says how many it left out.
 
+In `propose` mode the default of `fail-on` is still `drift`, so a run that finds a drift fails
+even though it opened the pull request for it. A scheduled `propose` run normally sets
+`fail-on: incomplete`, because a drift is handled by the pull request and only a check that could
+not be completed needs attention. The job also fails when a proposal for a contract fails (an API
+error, a failure of the CLI), after the other contracts have been handled, and when the propose
+step cannot start (a refused input, a checkout that is not at the head of the base branch). A
+contract the CLI could not update is a warning, and `fail-on` decides, as for any status.
+
 ### Security notes
+
+These apply to both modes. The ones that belong to `propose` are listed after them.
 
 - No input reaches a shell. Every input is passed to a script through the environment, none through
   a `${{ }}` expression inside a script, and the CLI is started without a shell with the values as
@@ -703,6 +713,23 @@ contracts that are not clean and says how many it left out.
   package at install time and this action does not lock them: a run installs the versions npm
   resolves that day. The installed package is the one that renders the text, so the glue and the
   CLI neutralize with the same code.
+- In `propose` mode the token is used by the REST client of the action and by nothing else: it is
+  not in the environment or on the command line of the CLI, in any URL, log line, annotation,
+  summary, output or file. It is masked before any step runs. The client sends it only in an
+  `Authorization` header, does not follow a redirect, accepts an `api-url` that is `https` (or
+  `http` on `127.0.0.1` or `localhost`), and treats every answer as untrusted: the fields it reads
+  are checked, a response is bounded to 8 MiB, a list is read 10 pages deep at most, and an error
+  message is reduced to one printable line of at most 200 characters, with the token written as
+  `***`. A link in the summary or an output comes only from a URL of the answer that is `https` on
+  the host of the API or of the server.
+- In `propose` mode a text that a contract controls reaches a title, a body or a commit only as the
+  CLI wrote it (inside code spans) or reduced to letters, digits, spaces, dots, underscores and
+  hyphens. Annotations are built from fixed words and validated ids only. The workflow never needs
+  `pull_request_target`, and the action does not use it.
+- A run refuses to propose when the checkout is not at the head of the base branch or when the
+  lockfile of the working tree differs from the one at that head, and it refuses a lockfile path
+  that leaves the workspace or goes through a symbolic link. The path of the lockfile in the
+  repository may hold only letters, digits and `. _ @ + - /`.
 - Limits: at most 8 MiB is read from the CLI (more is cut and fails the step), 200 contracts are
   listed in the summary, each line of the summary is at most 2 KiB and the summary is kept under
   512 KiB.
@@ -712,6 +739,21 @@ contracts that are not clean and says how many it left out.
 The glue (`action/`) is tested against the built CLI and the offline replay server, and against a
 stand-in CLI for output that a real one does not produce. `action.yml` is parsed by a test that
 checks that no script holds an expression, that every `uses` is pinned to a full SHA with a version
-comment, and that the inputs, outputs and the default of `version` match this file and
-`package.json`. A job of the CI of this repository runs the action itself (`uses: ./`) on an Ubuntu
-runner against the replay server. Only that platform is exercised.
+comment, that the token reaches only the masking step and the glue, and that the inputs, outputs
+and the default of `version` match this file and `package.json`. A job of the CI of this repository
+runs the action itself (`uses: ./`) on an Ubuntu runner against the replay server. Only that
+platform is exercised.
+
+`propose` mode is tested against a stateful fake of the GitHub REST API that lives in
+`test/support/github-fake.ts`: repository, refs, contents, compare, pulls, issues, labels and
+comments, with pagination and `Link` headers and injected errors, rate limits and server errors.
+The tests cover every row of the behavior table above, the second run that makes no write, the
+limit, superseding, two contracts computed from one base, a pending issue created, left alone and
+closed, the retry and rate limit rules, the caps, the cut of a long body, the token appearing
+nowhere, and a hostile contract. The self test of the CI runs the composite action in `propose`
+mode against the same fake, asserts that exactly one pull request is created, and runs it again
+and asserts that it writes nothing.
+
+**The glue has never been run against the real GitHub API.** The tests and the CI never call it.
+The shape of the requests and answers is taken from its documentation, and the fake is only as
+faithful as that reading; a first run on a repository that can be thrown away is the real test.
