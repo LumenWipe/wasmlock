@@ -119,6 +119,20 @@ describe("the scanner", () => {
     expect(bareSpecifiers("await import(path);")).toHaveLength(1);
   });
 
+  test("finds a bare package behind a bundler's require shim, a member call or createRequire", () => {
+    expect(bareSpecifiers('var a = __require("left-pad");')).toEqual(["left-pad"]);
+    expect(bareSpecifiers('var a = __toESM(__require("left-pad"), 1);')).toEqual(["left-pad"]);
+    expect(bareSpecifiers('var a = import.meta.require("left-pad");')).toEqual(["left-pad"]);
+    expect(bareSpecifiers('var a = __commonJS_require("left-pad");')).toEqual(["left-pad"]);
+    expect(bareSpecifiers('var r = createRequire(import.meta.url); var a = r("left-pad");')).toHaveLength(2);
+    expect(bareSpecifiers('import { createRequire } from "node:module";')).toHaveLength(1);
+    expect(bareSpecifiers('var a = __require("node:fs"); var b = __require("./local.js");')).toEqual([]);
+  });
+
+  test("does not take a word that merely contains require for a call", () => {
+    expect(bareSpecifiers('throw constructAmountRequirementsError("amount"); isRequired("x"); required("y");')).toEqual([]);
+  });
+
   test("does not take text inside a string for a statement", () => {
     expect(bareSpecifiers('const s = ", name: id(entry), change: from \\"abc\\" ";')).toEqual([]);
   });

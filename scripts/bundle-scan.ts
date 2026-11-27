@@ -15,8 +15,18 @@ export interface Specifiers {
 
 const STATIC_FROM = /^(?:import|export)\b[^"';]{0,4000}?\bfrom\s*(["'])([^"'\n]{1,300})\1/gm;
 const STATIC_BARE = /^import\s*(["'])([^"'\n]{1,300})\1/gm;
-const DYNAMIC = /\b(?:import|require)\s*\(\s*(["'`])([^"'`\n]{0,300})\1\s*\)/g;
-const CALL = /\b(?:import|require)\s*\(/g;
+// A bundler may give its require shim any name that ends in "require" (Bun writes `__require`), and
+// a member call such as `import.meta.require(...)` is one too, so a call is any identifier that ends
+// in `require`, not only the bare keyword.
+const DYNAMIC = /(?<![\w$])(?:import|[\w$]*[Rr]equire)\s*\(\s*(["'`])([^"'`\n]{0,300})\1\s*\)/g;
+const CALL = /(?<![\w$])(?:import|[\w$]*[Rr]equire)\s*\(/g;
+/** `createRequire` hands out a function under a name the scan cannot know, so its presence alone is reported. */
+const CREATE_REQUIRE = /(?<![\w$])createRequire(?![\w$])/;
+
+/** True when the source uses `createRequire`, whose result can be called under any name. */
+export function usesCreateRequire(source: string): boolean {
+  return CREATE_REQUIRE.test(source);
+}
 
 export function scanSpecifiers(source: string): Specifiers {
   const statics: string[] = [];
@@ -38,5 +48,6 @@ export function bareSpecifiers(source: string): string[] {
   const found = scanSpecifiers(source);
   const bare = [...found.statics, ...found.dynamics].filter((specifier) => !isAllowedSpecifier(specifier));
   if (found.computed > 0) bare.push(`<${String(found.computed)} import or require call(s) with a computed argument>`);
+  if (usesCreateRequire(source)) bare.push("<createRequire is used: the scan cannot see what its result loads>");
   return [...new Set(bare)].sort();
 }
