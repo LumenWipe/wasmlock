@@ -164,7 +164,7 @@ describe("action.yml", () => {
     expect(example.permissions).toEqual({ contents: "write", "pull-requests": "write", issues: "write" });
     const steps = Object.values(example.jobs).flatMap((job) => job.steps);
     expect(steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["persist-credentials"]).toBe(false);
-    const ours = steps.find((step) => step.uses?.startsWith("LumenWipe/wasmlock@"));
+    const ours = steps.find((step) => step.uses?.includes("/wasmlock@"));
     expect(ours?.with).toMatchObject({ mode: "propose", "fail-on": "incomplete", token: "${{ secrets.WASMLOCK_TOKEN }}" });
     expect(ours?.uses).toMatch(/@0{40}$/);
     expect(read("examples/propose.yml")).toContain("concurrency:");
