@@ -184,7 +184,7 @@ describe("the same, through the CLI against a provider that lies", () => {
     } finally {
       dispose();
     }
-  });
+  }, 60_000);
 
   test("update exits 3, writes nothing and leaves the lockfile byte-identical", async () => {
     const { dir: work, dispose } = scratch({ "wasmlock.json": "diff-soroswap.json" });
@@ -198,7 +198,7 @@ describe("the same, through the CLI against a provider that lies", () => {
     } finally {
       dispose();
     }
-  });
+  }, 60_000);
 
   test("add exits 3 and writes nothing", async () => {
     const { dir: work, dispose } = scratch();

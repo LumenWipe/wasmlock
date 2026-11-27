@@ -35,33 +35,37 @@ with no network (CI does this). A key the fixtures do not hold is answered as ab
 
 ## wasm/
 
-Stripped copies of the Wasm of four real mainnet code versions, named by the sha256 of the original
-file, which is the contract's code hash: Aquarius router before
-`c99539b023df4a28d7857d33ca4c915c2e20fec04f12b125132b84fbdf94dad3` (46969 bytes originally, 11016
-stripped) and after `2f8e7d7f237eca17e188c4e5d08b73b0065584b3d39f9e1d801993a8510a3107` (50752,
-10443), Soroswap aggregator before `437653282e9c93b0b4d736d8fde01bf002adefb61bfb75917e609f5336ee3190`
-(21128, 7952) and after `72138d720c2d89831906a5f6e88dcf832abda02125fa32e9f0ebf1714041901f` (35216,
-9904).
+The Wasm of four real mainnet code versions, in two forms. Aquarius router before
+`c99539b023df4a28d7857d33ca4c915c2e20fec04f12b125132b84fbdf94dad3` (46969 bytes) and after
+`2f8e7d7f237eca17e188c4e5d08b73b0065584b3d39f9e1d801993a8510a3107` (50752), Soroswap aggregator before
+`437653282e9c93b0b4d736d8fde01bf002adefb61bfb75917e609f5336ee3190` (21128) and after
+`72138d720c2d89831906a5f6e88dcf832abda02125fa32e9f0ebf1714041901f` (35216).
 
-A stripped file is NOT the contract's code and its sha256 is NOT the contract's hash. It is the
-8 byte Wasm header followed by the import section and the `contractspecv0` and `contractmetav0`
-custom sections, copied byte for byte in their original order; there is no code, no type or
-function section. It is not a valid module (the imports point at types that are gone), only a file
-the interface reader accepts. `bun scripts/strip-wasm.ts <input.wasm> <output.wasm>` produces them
-from the full file, and stripping a stripped file changes nothing.
+`<hash>.wasm` is the FULL file, byte for byte what is on the ledger, so its sha256 is the contract's
+code hash and the file is named by it (about 154 KB in total). It is public on-chain data, kept so
+that the check that code bytes hash to the hash they were requested under is exercised on real code.
+The replay fixtures that feed `diff`, `diff --pending`, `update` and `add` carry these bytes.
+
+`<hash>.stripped.wasm` is a stripped copy (11016, 10443, 7952 and 9904 bytes): the 8 byte Wasm
+header followed by the import section and the `contractspecv0` and `contractmetav0` custom sections,
+copied byte for byte in their original order; there is no code, no type or function section. Its
+sha256 is NOT the contract's hash, and it is not a valid module (the imports point at types that
+are gone), only a file the interface reader accepts. The parser and spec tests read these directly.
+`bun scripts/strip-wasm.ts <input.wasm> <output.wasm>` produces them from the full file, and
+stripping a stripped file changes nothing.
 
 ## Interface diff fixtures
 
-Written by `bun scripts/make-fixture-lockfile.ts` from the stripped files.
+Written by `bun scripts/make-fixture-lockfile.ts` from the full files.
 
 `lockfile/diff-aquarius.json` and `lockfile/diff-soroswap.json` pin each contract at the hash before
-its upgrade, with the real snapshot, meta and imports read from the stripped file of that hash and
+its upgrade, with the real snapshot, meta and imports read from the file of that hash and
 no `uses`. The ledger hints are approximate (copied from the other fixture lockfiles).
 
 `rpc/diff-upgrades.json` is SYNTHETIC replay data. The network answers and the two instance entries
 are copied from `rpc/mainnet.json`, with the real ledger stamps. The code entries of the two
-upgraded hashes are rebuilt to carry the stripped Wasm as their code, which `rpc/mainnet.json` elides:
-the entry bytes are therefore not the contracts' real code. Everything the tests assert about the
+upgraded hashes are rebuilt to carry the full Wasm as their code, which `rpc/mainnet.json` elides: the entry bytes
+are the contracts' real code and hash to the entry's hash. Everything the tests assert about the
 two upgrades (function and type changes, codes, the new event, meta, imports) comes from the real
 spec and meta sections.
 
@@ -121,7 +125,7 @@ entry already holds it, so this changes nothing), `UpgradeDeadline` is 179534690
 executable is the OLD hash `c99539b023df4a28d7857d33ca4c915c2e20fec04f12b125132b84fbdf94dad3`. The
 instance's `lastModifiedLedgerSeq` is the commit ledger. The latest ledger (65560340) and its close
 time (1795087743) are chosen, shortly after the commit. The code entries are the recorded one of the
-old hash (as `rpc/mainnet.json` has it, without bytes) and the one of the new hash with the stripped
+old hash (as `rpc/mainnet.json` has it, without bytes) and the one of the new hash with the full
 Wasm as its code, as in `rpc/diff-upgrades.json`. It is self contained: the replay server needs no
 other file for it.
 
@@ -141,3 +145,6 @@ hostile label; the replay serves a ledger where the same contract runs a module 
 one 3,000 character value), spec names and host imports are hostile strings: mentions, links,
 images, html, backticks, escape sequences, bidirectional and zero-width characters. They exercise
 the rules of [Untrusted text](../../docs/security-model.md#untrusted-text), in the unit tests and in the offline CI run.
+
+The code entry of the replay is keyed by the real SHA-256 of the module's bytes, as the byte check
+requires; the pinned hash of the lockfile is a made up value, never read.

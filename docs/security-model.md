@@ -20,7 +20,7 @@ the result.
 | --- | --- |
 | The person who runs the tool and reviews the lockfile | Which contracts to pin, `uses`, and which rules apply. The decision to accept a re-pin. |
 | The code of `wasmlock` and, for the Action, the version you name | That it does what this documentation says. See [supply-chain.md](supply-chain.md). |
-| The RPC provider | The truth of its answers about the ledger (entries, events, transactions, the close time). The tool has no light client and cannot prove an answer. |
+| The RPC provider | The truth of its answers about the ledger (instance entries, events, transactions, account signers, the close time). The tool has no light client and cannot prove an answer. The code bytes of a code entry are not taken on trust: they are hashed and compared with the hash they were requested under. |
 | The runner and the GitHub API, for the Action | The environment the Action is given and the answers of the API, which it validates and bounds. |
 
 Everything else is untrusted: the code of a pinned contract and everything decoded from it, the text
@@ -127,10 +127,17 @@ for them.
 - **Events live seven days on a public RPC.** The location of an upgrade comes from events and
   transactions, which the public provider retains for about seven days. An older upgrade is reported
   as unavailable. A transaction is never guessed.
-- **A provider can lie.** The tool trusts the answers of the endpoint it is given. It checks the
-  network passphrase, that a transaction envelope hashes to its transaction hash, and that a code
-  entry carries the hash it was requested by. It does not recompute the SHA-256 of the Wasm bytes it
-  receives, and it cannot prove ledger state. Use an endpoint you trust, or run your own.
+- **A provider can still lie about everything but the code bytes.** The tool checks the network
+  passphrase, that a transaction envelope hashes to its transaction hash, and that a code entry
+  carries the hash it was requested by. It also verifies the Wasm bytes: a code hash is the SHA-256
+  of the bytes, so `diff`, `diff --pending`, `update` and `add` hash the bytes of a code entry
+  before they parse them, and bytes that do not hash to the requested hash end as `incomplete`
+  (exit `3`), are never parsed, and are never written to a lockfile or a report. A provider can
+  still withhold an entry, or lie about instance storage (which the pending-upgrade rules read),
+  events, the signers and thresholds of an account, and the ledger numbers and close time, because
+  the tool has no light client and cannot prove ledger state. The hash it is asked to fetch is
+  trusted only as far as the instance entry that names it. Use an endpoint you trust, or run your
+  own.
 - **Pending-upgrade rules see instance storage only.** A contract that keeps its pending state in
   persistent or temporary storage, or that upgrades in one step, gives no notice. A pending report
   is a signal, not a guarantee: the admin can revert, and the contract can allow an emergency path.
