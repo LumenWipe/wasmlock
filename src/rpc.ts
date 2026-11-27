@@ -63,12 +63,70 @@ export interface LedgerEntriesResult {
   readonly entries: readonly RawLedgerEntry[];
 }
 
+/** The ledgers the provider retains, as `getHealth` reports them. */
+export interface Health {
+  readonly latestLedger: number;
+  /** The oldest ledger the provider still serves events and transactions for. */
+  readonly oldestLedger: number;
+}
+
+/** The most events one `getEvents` call may be asked for. */
+export const MAX_EVENTS_PER_CALL = 10_000;
+
+/**
+ * One `getEvents` call: the system events of one contract whose topics match `topics` (base64
+ * ScVal each, or "*" for any one). The first call names a ledger to start at, a later one the
+ * cursor the previous answer gave.
+ */
+export interface EventsQuery {
+  readonly contractId: string;
+  readonly topics: readonly string[];
+  readonly limit: number;
+  readonly start: { readonly startLedger: number } | { readonly cursor: string };
+}
+
+/** One event as the provider returned it, before any XDR decoding. */
+export interface RawEvent {
+  readonly type: string;
+  readonly ledger: number;
+  readonly ledgerClosedAt: string;
+  readonly contractId: string;
+  /** Sorts in ledger, transaction and event order. */
+  readonly id: string;
+  readonly operationIndex?: number;
+  readonly txHash: string;
+  /** Base64 ScVals. */
+  readonly topic: readonly string[];
+  readonly value: string;
+}
+
+export interface EventsPage {
+  readonly events: readonly RawEvent[];
+  /** Where the next call continues. The provider also sends one when a scan window ended. */
+  readonly cursor: string | null;
+  readonly latestLedger: number;
+}
+
+/** A transaction as `getTransaction` returned it. Only the parts the tool decodes. */
+export interface RawTransaction {
+  readonly status: "SUCCESS" | "FAILED" | "NOT_FOUND";
+  readonly txHash?: string;
+  readonly ledger?: number;
+  /** Seconds since the epoch. */
+  readonly createdAt?: number;
+  /** Base64 XDR. Absent when the transaction was not found. */
+  readonly envelopeXdr?: string;
+}
+
 /** The read-only RPC surface. Tests inject a fake; production uses `createRpcTransport`. */
 export interface RpcTransport {
   getNetwork(): Promise<NetworkInfo>;
   getLatestLedger(): Promise<LatestLedger>;
+  getHealth(): Promise<Health>;
   /** At most `MAX_KEYS_PER_CALL` base64 ledger keys; use `readLedgerEntries` for more. */
   getLedgerEntries(keys: readonly string[]): Promise<LedgerEntriesResult>;
+  getEvents(query: EventsQuery): Promise<EventsPage>;
+  getTransaction(hash: string): Promise<RawTransaction>;
 }
 
 /** The part of `fetch` the transport uses, so tests and the recorder can wrap it. */
@@ -133,6 +191,63 @@ function parseLedgerEntries(result: Record<string, unknown>): LedgerEntriesResul
   if (entries === null || entries === undefined) return { latestLedger, entries: [] };
   if (!Array.isArray(entries)) throw new RpcError("malformed", "getLedgerEntries: entries is not a list");
   return { latestLedger, entries: entries.map(parseEntry) };
+}
+
+function parseEvent(value: unknown): RawEvent {
+  if (!isRecord(value)) throw new RpcError("malformed", "an event is not an object");
+  const { type, ledger, ledgerClosedAt, contractId, id, operationIndex, txHash, topic, value: data } = value;
+  if (
+    typeof type !== "string" ||
+    !isLedgerNumber(ledger) ||
+    typeof ledgerClosedAt !== "string" ||
+    typeof contractId !== "string" ||
+    typeof id !== "string" ||
+    typeof txHash !== "string" ||
+    typeof data !== "string" ||
+    !Array.isArray(topic) ||
+    !topic.every((item): item is string => typeof item === "string")
+  ) {
+    throw new RpcError("malformed", "an event lacks a field or has one of the wrong type");
+  }
+  if (operationIndex === undefined) return { type, ledger, ledgerClosedAt, contractId, id, txHash, topic, value: data };
+  if (!isLedgerNumber(operationIndex)) throw new RpcError("malformed", "an event has a bad operationIndex");
+  return { type, ledger, ledgerClosedAt, contractId, id, operationIndex, txHash, topic, value: data };
+}
+
+function parseEventsPage(result: Record<string, unknown>): EventsPage {
+  const { events, cursor, latestLedger } = result;
+  if (!isLedgerNumber(latestLedger)) throw new RpcError("malformed", "getEvents: latestLedger is missing or not a number");
+  if (events !== null && events !== undefined && !Array.isArray(events)) {
+    throw new RpcError("malformed", "getEvents: events is not a list");
+  }
+  if (cursor !== undefined && cursor !== null && typeof cursor !== "string") {
+    throw new RpcError("malformed", "getEvents: cursor is not a string");
+  }
+  return { events: (events ?? []).map(parseEvent), cursor: cursor ?? null, latestLedger };
+}
+
+const TRANSACTION_STATUSES = new Set(["SUCCESS", "FAILED", "NOT_FOUND"]);
+
+function parseTransaction(result: Record<string, unknown>): RawTransaction {
+  const { status, txHash, ledger, createdAt, envelopeXdr } = result;
+  if (typeof status !== "string" || !TRANSACTION_STATUSES.has(status)) {
+    throw new RpcError("malformed", "getTransaction: the status is missing or not one this version knows");
+  }
+  const seconds: unknown = typeof createdAt === "string" && /^\d+$/.test(createdAt) ? Number(createdAt) : createdAt;
+  const bad = (): never => {
+    throw new RpcError("malformed", "getTransaction: a field has the wrong type");
+  };
+  if (txHash !== undefined && typeof txHash !== "string") bad();
+  if (ledger !== undefined && !isLedgerNumber(ledger)) bad();
+  if (seconds !== undefined && !isLedgerNumber(seconds)) bad();
+  if (envelopeXdr !== undefined && typeof envelopeXdr !== "string") bad();
+  return {
+    status: status as RawTransaction["status"],
+    ...(typeof txHash === "string" && { txHash }),
+    ...(isLedgerNumber(ledger) && { ledger }),
+    ...(isLedgerNumber(seconds) && { createdAt: seconds }),
+    ...(typeof envelopeXdr === "string" && { envelopeXdr }),
+  };
 }
 
 /** A JSON-RPC over fetch implementation. One retry on 429 or a connection failure, nothing else. */
@@ -215,11 +330,36 @@ export function createRpcTransport(options: TransportOptions): RpcTransport {
       if (!isLedgerNumber(sequence)) throw new RpcError("malformed", "getLatestLedger: sequence is missing");
       return { sequence };
     },
+    async getHealth() {
+      const result = await call("getHealth");
+      const { latestLedger, oldestLedger } = result;
+      if (!isLedgerNumber(latestLedger) || !isLedgerNumber(oldestLedger)) {
+        throw new RpcError("malformed", "getHealth: latestLedger or oldestLedger is missing");
+      }
+      return { latestLedger, oldestLedger };
+    },
     async getLedgerEntries(keys) {
       if (keys.length > MAX_KEYS_PER_CALL) {
         throw new RangeError(`getLedgerEntries takes at most ${String(MAX_KEYS_PER_CALL)} keys`);
       }
       return parseLedgerEntries(await call("getLedgerEntries", { keys: [...keys] }));
+    },
+    async getEvents(query) {
+      if (query.limit < 1 || query.limit > MAX_EVENTS_PER_CALL) {
+        throw new RangeError(`getEvents takes a limit from 1 to ${String(MAX_EVENTS_PER_CALL)}`);
+      }
+      const pagination: Record<string, JsonValue> = { limit: query.limit };
+      const params: Record<string, JsonValue> = {
+        filters: [{ type: "system", contractIds: [query.contractId], topics: [[...query.topics]] }],
+        pagination,
+      };
+      if ("cursor" in query.start) pagination["cursor"] = query.start.cursor;
+      else params["startLedger"] = query.start.startLedger;
+      return parseEventsPage(await call("getEvents", params));
+    },
+    async getTransaction(hash) {
+      if (!/^[0-9a-f]{64}$/.test(hash)) throw new RangeError("getTransaction takes a 64 character lowercase hex hash");
+      return parseTransaction(await call("getTransaction", { hash }));
     },
   };
 }
