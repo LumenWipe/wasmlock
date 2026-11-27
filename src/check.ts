@@ -4,6 +4,7 @@ import {
   DecodeError,
   decodeCodeEntry,
   decodeInstanceEntry,
+  decodeInstanceStorage,
   decodeTagEntry,
   instanceKey,
   tagKey,
@@ -11,6 +12,8 @@ import {
 } from "./ledger.ts";
 import type { ContractEntry, Lockfile } from "./lockfile.ts";
 import { NETWORK_PASSPHRASES, type Network } from "./network.ts";
+import { evaluateRules, type PendingState } from "./pending.ts";
+import { resolveRules, type Rule } from "./rules.ts";
 import { readLedgerEntries, RpcError, type RawLedgerEntry, type RpcTransport } from "./rpc.ts";
 
 export type { Status } from "./exit.ts";
@@ -44,6 +47,11 @@ export interface ContractResult {
   readonly changes: readonly Change[];
   /** Why the contract is incomplete. Empty otherwise. */
   readonly reasons: readonly string[];
+  /**
+   * What the contract's pending-upgrade rules found. Present only for a contract whose lockfile
+   * entry names rules (and whose live code hash is known).
+   */
+  readonly pending?: PendingState;
   /** The entries that were read, null for one that was not read or not found. */
   readonly entries: {
     readonly instance: LedgerStamp | null;
@@ -191,8 +199,17 @@ function decodeOrReason<T>(decode: () => T): { readonly value: T } | { readonly 
   }
 }
 
+/** What the pending-upgrade rules need besides the instance storage. */
+interface PendingContext {
+  readonly rules: ReadonlyMap<string, Rule>;
+  /** The close time of the latest ledger, in unix seconds. Null when the RPC gave none. */
+  readonly closeTime: number | null;
+  /** Why `closeTime` is null. */
+  readonly closeTimeNote: string | null;
+}
+
 /** Compares one contract with what has been read so far. Pure; wants what it still needs. */
-function evaluate(contract: ContractEntry, reader: EntryReader): ContractResult {
+function evaluate(contract: ContractEntry, reader: EntryReader, context: PendingContext): ContractResult {
   const pinned = pinnedReach(contract);
   // Ask for what the pin names in the first batch, so an unchanged contract costs no second call.
   reader.want(codeKey(contract.wasmHash));
@@ -251,7 +268,26 @@ function evaluate(contract: ContractEntry, reader: EntryReader): ContractResult 
     changes.push({ field: "wasmHash", old: contract.wasmHash, new: liveHash });
   }
 
-  const status: Status = changes.length > 0 ? "drift" : reasons.length > 0 ? "incomplete" : "clean";
+  let pending: PendingState | undefined;
+  const names = contract.pending ?? [];
+  if (names.length > 0 && liveHash !== null) {
+    const rules = names.flatMap((name) => {
+      const rule = context.rules.get(name);
+      return rule === undefined ? [] : [rule];
+    });
+    const storage = decodeOrReason(() => decodeInstanceStorage(instance.entry.xdr));
+    if ("reason" in storage) {
+      reasons.push(storage.reason);
+    } else {
+      pending = evaluateRules(rules, storage.value, liveHash, context.closeTime, context.closeTimeNote);
+      for (const outcome of pending.rules) {
+        if (outcome.state === "unreadable") reasons.push(`pending rule "${outcome.rule}": ${outcome.reason ?? "unreadable"}`);
+      }
+    }
+  }
+
+  const fired = pending?.rules.some((outcome) => outcome.state === "pending") ?? false;
+  const status: Status = changes.length > 0 ? "drift" : reasons.length > 0 ? "incomplete" : fired ? "pending" : "clean";
   return {
     id: contract.id,
     label: contract.label ?? null,
@@ -260,6 +296,7 @@ function evaluate(contract: ContractEntry, reader: EntryReader): ContractResult 
     live: { reach: live, wasmHash: liveHash },
     changes,
     reasons: status === "incomplete" ? reasons : [],
+    ...(pending !== undefined && { pending }),
     entries: { instance: instanceStamp, code, ownerEntry },
   };
 }
@@ -289,6 +326,24 @@ function reportOf(lockfile: Lockfile, ledger: number | null, contracts: readonly
 /** More rounds than a check ever needs: pinned and instance, live tag and code, code of a new tag. */
 const MAX_ROUNDS = 4;
 
+/**
+ * The close time the deadlines are compared with: the latest ledger's, as the RPC reports it, never
+ * the machine clock. Asked for only when some contract names a rule.
+ */
+async function pendingContext(rules: ReadonlyMap<string, Rule>, transport: RpcTransport): Promise<PendingContext> {
+  if (rules.size === 0) return { rules, closeTime: null, closeTimeNote: null };
+  try {
+    const latest = await transport.getLatestLedger();
+    if (latest.closeTime === undefined) {
+      return { rules, closeTime: null, closeTimeNote: "the RPC did not report the close time of the latest ledger, so the time left is not known" };
+    }
+    return { rules, closeTime: latest.closeTime, closeTimeNote: null };
+  } catch (error) {
+    if (!(error instanceof RpcError)) throw error;
+    return { rules, closeTime: null, closeTimeNote: `the close time of the latest ledger could not be read (${error.kind}): ${error.message}` };
+  }
+}
+
 /** What a read of the ledger gave: each contract's result, and the reader that still holds the entries. */
 export interface Evaluation {
   readonly results: readonly ContractResult[];
@@ -299,10 +354,13 @@ export interface Evaluation {
 
 /**
  * Reads the ledger for every contract of a lockfile and compares each with its pin. Throws
- * `NetworkMismatchError` when the endpoint serves another network; every other failure to read is
- * reported per contract as incomplete.
+ * `ConfigError`, before any request, for a pending rule name that is neither a preset nor in
+ * `userRules`, and `NetworkMismatchError` when the endpoint serves another network; every other
+ * failure to read is reported per contract as incomplete.
  */
-export async function evaluateLockfile(lockfile: Lockfile, transport: RpcTransport): Promise<Evaluation> {
+export async function evaluateLockfile(lockfile: Lockfile, transport: RpcTransport, userRules: readonly Rule[] = []): Promise<Evaluation> {
+  // Before any request: a rule name that resolves to nothing is a usage error, and nothing is read.
+  const rules = resolveRules(lockfile.contracts, userRules);
   const reader = new EntryReader(transport);
   try {
     const network = await transport.getNetwork();
@@ -315,9 +373,10 @@ export async function evaluateLockfile(lockfile: Lockfile, transport: RpcTranspo
     return { results: lockfile.contracts.map((contract) => incomplete(contract, [reason])), ledger: null, reader };
   }
 
-  let results = lockfile.contracts.map((contract) => evaluate(contract, reader));
+  const context = await pendingContext(rules, transport);
+  let results = lockfile.contracts.map((contract) => evaluate(contract, reader, context));
   for (let round = 0; round < MAX_ROUNDS && (await reader.flush()); round++) {
-    results = lockfile.contracts.map((contract) => evaluate(contract, reader));
+    results = lockfile.contracts.map((contract) => evaluate(contract, reader, context));
   }
   return { results, ledger: reader.latestLedger, reader };
 }
@@ -327,18 +386,67 @@ export async function evaluateLockfile(lockfile: Lockfile, transport: RpcTranspo
  * `NetworkMismatchError` when the endpoint serves another network; every other failure to read is
  * reported per contract as incomplete.
  */
-export async function checkLockfile(lockfile: Lockfile, transport: RpcTransport): Promise<CheckReport> {
-  const { results, ledger } = await evaluateLockfile(lockfile, transport);
+export async function checkLockfile(lockfile: Lockfile, transport: RpcTransport, userRules: readonly Rule[] = []): Promise<CheckReport> {
+  const { results, ledger } = await evaluateLockfile(lockfile, transport, userRules);
   return reportOf(lockfile, ledger, results);
 }
 
-const STATUS_ORDER: readonly Status[] = ["drift", "incomplete", "pending", "clean"];
+const STATUS_ORDER: readonly Status[] = ["drift", "pending", "incomplete", "clean"];
 
 function describeReach(reach: ReachState): string {
   return reach.kind === "external" ? `external ${reach.owner} tag ${reach.tag}` : reach.kind;
 }
 
-/** The report for a person: drift first, then incomplete, pending, clean. */
+const plural = (count: number, word: string): string => `${String(count)} ${word}${count === 1 ? "" : "s"}`;
+
+/** Seconds as the two largest nonzero units, for a person: "2 days 23 hours", "5 minutes", "40 seconds". */
+export function formatDuration(totalSeconds: number): string {
+  const seconds = Math.abs(totalSeconds);
+  const units: readonly (readonly [string, number])[] = [
+    ["day", 86_400],
+    ["hour", 3_600],
+    ["minute", 60],
+    ["second", 1],
+  ];
+  const parts: string[] = [];
+  let rest = seconds;
+  for (const [word, size] of units) {
+    const count = Math.floor(rest / size);
+    rest -= count * size;
+    if (count > 0 && parts.length < 2) parts.push(plural(count, word));
+  }
+  return parts.length === 0 ? "0 seconds" : parts.join(" ");
+}
+
+const isoSeconds = (unix: number): string => new Date(unix * 1000).toISOString().replace(".000Z", "Z");
+
+function pendingLines(contract: ContractResult): string[] {
+  const lines: string[] = [];
+  const state = contract.pending;
+  if (state === undefined) return lines;
+  if (contract.status === "pending") {
+    for (const outcome of state.rules.filter((rule) => rule.state === "pending")) {
+      lines.push(`  rule ${outcome.rule}: an upgrade is waiting to be applied`);
+      if (outcome.candidateHash !== null) lines.push(`  candidate code hash ${outcome.candidateHash}`);
+      if (outcome.deadline !== null) {
+        const when = `deadline ${String(outcome.deadline)} (${isoSeconds(outcome.deadline)})`;
+        if (outcome.secondsLeft === null || state.ledgerCloseTime === null) lines.push(`  ${when}, time left not known`);
+        else if (outcome.canBeAppliedNow === true) {
+          lines.push(`  ${when}, passed ${formatDuration(outcome.secondsLeft)} ago: it can be applied now (latest ledger closed ${isoSeconds(state.ledgerCloseTime)})`);
+        } else {
+          lines.push(`  ${when}, ${formatDuration(outcome.secondsLeft)} left (latest ledger closed ${isoSeconds(state.ledgerCloseTime)})`);
+        }
+      }
+      const values = Object.entries(outcome.values).map(([name, value]) => `${name}=${String(value)}`);
+      if (values.length > 0) lines.push(`  values read: ${values.join(", ")}`);
+    }
+    if (state.statement !== undefined) lines.push(`  ${state.statement}`);
+  }
+  for (const note of state.notes) lines.push(`  note: ${note}`);
+  return lines;
+}
+
+/** The report for a person: drift first, then pending, incomplete, clean. */
 export function formatReport(report: CheckReport): string {
   const lines: string[] = [];
   for (const status of STATUS_ORDER) {
@@ -346,6 +454,7 @@ export function formatReport(report: CheckReport): string {
       lines.push(`${status}  ${contract.id}${contract.label === null ? "" : ` (${contract.label})`}`);
       for (const change of contract.changes) lines.push(`  ${change.field}: ${change.old} -> ${change.new}`);
       for (const reason of contract.reasons) lines.push(`  ${reason}`);
+      for (const line of pendingLines(contract)) lines.push(line);
       if (status === "drift" && contract.live !== null && contract.live.wasmHash === null) {
         lines.push(`  now ${describeReach(contract.live.reach)}, code hash not known`);
       }

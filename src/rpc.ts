@@ -44,6 +44,8 @@ export interface NetworkInfo {
 
 export interface LatestLedger {
   readonly sequence: number;
+  /** When the ledger closed, in unix seconds, when the provider says so. */
+  readonly closeTime?: number;
 }
 
 /** One ledger entry as the provider returned it, before any XDR decoding. */
@@ -328,7 +330,11 @@ export function createRpcTransport(options: TransportOptions): RpcTransport {
       const result = await call("getLatestLedger");
       const sequence = result["sequence"];
       if (!isLedgerNumber(sequence)) throw new RpcError("malformed", "getLatestLedger: sequence is missing");
-      return { sequence };
+      const raw = result["closeTime"];
+      if (raw === undefined) return { sequence };
+      const closeTime = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+      if (!isLedgerNumber(closeTime)) throw new RpcError("malformed", "getLatestLedger: closeTime is not a whole number of seconds");
+      return { sequence, closeTime };
     },
     async getHealth() {
       const result = await call("getHealth");

@@ -72,3 +72,22 @@ export function recordedLedger(options: FakeOptions = {}): FakeLedger {
     ...options,
   });
 }
+
+/**
+ * A fake provider that answers like the RECONSTRUCTED pending state of the Aquarius router
+ * (`pending-aquarius.json`): the instance after commit_upgrade and before apply_upgrade, and the
+ * code entries of the old and the new hash. `closeTime` is the one the fixture chose; pass another
+ * to move the ledger across the deadline.
+ */
+export function pendingLedger(options: FakeOptions = {}): FakeLedger {
+  const fixture = readFixture("pending-aquarius.json");
+  const latest = fixture.exchanges.find((exchange) => exchange.request.method === "getLatestLedger")?.response.result as unknown as {
+    sequence: number;
+    closeTime: string;
+  };
+  return new FakeLedger(entriesOf("pending-aquarius.json"), { latestLedger: latest.sequence, closeTime: Number(latest.closeTime), ...options });
+}
+
+/** The deadline the reconstructed commit set: the close time of its ledger plus three days. */
+export const ROUTER_DEADLINE = 1_795_346_903;
+export const PENDING_CLOSE_TIME = 1_795_087_743;
