@@ -90,6 +90,18 @@ export function decodeInstanceEntry(entryXdr: string): Executable {
   return describeExecutable(val.instance.executable);
 }
 
+/**
+ * The instance storage map of an instance entry: the key and value of every entry, in ledger
+ * order. Empty when the instance has no storage.
+ */
+export function decodeInstanceStorage(entryXdr: string): readonly xdr.ScMapEntry[] {
+  const data = decodeEntryData(entryXdr);
+  if (data.type !== "contractData") throw new DecodeError("the instance entry is not contract data");
+  const val = data.contractData.val;
+  if (val.type !== "scvContractInstance") throw new DecodeError("the instance entry does not hold an instance");
+  return val.instance.storage ?? [];
+}
+
 /** The hash held by an owner's tag entry: 32 bytes, as lowercase hex. */
 export function decodeTagEntry(entryXdr: string): string {
   const data = decodeEntryData(entryXdr);

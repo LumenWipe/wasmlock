@@ -29,13 +29,23 @@ function contractDataEntry(contractId: string, key: xdr.ScVal, val: xdr.ScVal): 
   ).toXdr("base64");
 }
 
-export function instanceEntryXdr(contractId: string, executable: xdr.ContractExecutable): string {
+export function instanceEntryXdr(contractId: string, executable: xdr.ContractExecutable, storage: xdr.ScMapEntry[] | null = null): string {
   return contractDataEntry(
     contractId,
     xdr.ScVal.scvLedgerKeyContractInstance(),
-    xdr.ScVal.scvContractInstance(new xdr.ScContractInstance({ executable, storage: null })),
+    xdr.ScVal.scvContractInstance(new xdr.ScContractInstance({ executable, storage })),
   );
 }
+
+/** An instance storage key as `#[contracttype]` writes an enum unit variant: a Vec of one Symbol. */
+export const variantKey = (name: string): xdr.ScVal => xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name)]);
+
+/** One instance storage entry. */
+export const stored = (key: xdr.ScVal, val: xdr.ScVal): xdr.ScMapEntry => new xdr.ScMapEntry({ key, val });
+
+export const u64Val = (value: bigint): xdr.ScVal => xdr.ScVal.scvU64(value);
+
+export const hashVal = (hex: string): xdr.ScVal => xdr.ScVal.scvBytes(Buffer.from(hex, "hex"));
 
 export const wasmExecutable = (hash: string): xdr.ContractExecutable =>
   xdr.ContractExecutable.contractExecutableWasm(Buffer.from(hash, "hex"));
@@ -70,8 +80,14 @@ export function rawEntry(key: string, entryXdr: string, lastModified: number, li
 }
 
 export const entryFor = {
-  instance(contractId: string, executable: xdr.ContractExecutable, lastModified = 100, liveUntil = 5_000_000): RawLedgerEntry {
-    return rawEntry(instanceKey(contractId), instanceEntryXdr(contractId, executable), lastModified, liveUntil);
+  instance(
+    contractId: string,
+    executable: xdr.ContractExecutable,
+    lastModified = 100,
+    liveUntil = 5_000_000,
+    storage: xdr.ScMapEntry[] | null = null,
+  ): RawLedgerEntry {
+    return rawEntry(instanceKey(contractId), instanceEntryXdr(contractId, executable, storage), lastModified, liveUntil);
   },
   code(hash: string, lastModified = 90, liveUntil = 5_000_000): RawLedgerEntry {
     return rawEntry(codeKey(hash), codeEntryXdr(hash), lastModified, liveUntil);

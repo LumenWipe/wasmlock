@@ -31,7 +31,7 @@ function drifted(): Lockfile {
   const soroswap = entryOf(named("diff-soroswap.json"), SOROSWAP_AGGREGATOR);
   return validateLockfile(
     lockfileOf([
-      { ...aquarius, label: "aquarius-router", uses: ["swap_chained", "get_pools"], pending: ["after-audit"] },
+      { ...aquarius, label: "aquarius-router", uses: ["swap_chained", "get_pools"], pending: ["aquarius-timelock"] },
       { ...soroswap, label: "soroswap-aggregator" },
     ]),
   );
@@ -59,7 +59,7 @@ describe("update of the two real upgrades", () => {
       meta: wasm.meta,
       imports: wasm.imports,
       uses: ["get_pools", "swap_chained"],
-      pending: ["after-audit"],
+      pending: ["aquarius-timelock"],
     });
     const aggregator = entryOf(lockfile, SOROSWAP_AGGREGATOR);
     expect(aggregator.wasmHash).toBe(AGGREGATOR_HASH);

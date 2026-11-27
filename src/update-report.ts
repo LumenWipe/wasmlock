@@ -169,6 +169,7 @@ export function formatUpdateMarkdown(report: UpdateReport): string {
   }
   const unchanged = report.contracts.filter((item) => item.outcome === "unchanged");
   if (unchanged.length > 0) lines.push("", `Unchanged: ${unchanged.map((item) => code(item.id)).join(", ")}.`);
+  for (const item of unchanged) if (item.note !== undefined) lines.push("", `> Note: ${code(item.id)}: ${item.note}.`);
   const skipped = report.contracts.filter((item) => item.outcome === "not-updated");
   if (skipped.length > 0) {
     lines.push("", "Not updated:");
@@ -231,6 +232,7 @@ export function formatUpdateText(report: UpdateReport): string {
         lines.push(`  code hash ${item.before.wasmHash} -> ${item.after?.wasmHash ?? ""}`, `  ${countsOf(item)}${item.flagged ? " (flagged for review)" : ""}`, `  ${locationText(item)}`);
       }
       for (const reason of item.reasons) lines.push(`  ${reason}`);
+      if (item.note !== undefined) lines.push(`  ${item.note}`);
     }
   }
   const { summary } = report;

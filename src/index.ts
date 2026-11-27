@@ -2,7 +2,7 @@ export * from "./lockfile.ts";
 export { isNetwork, NETWORK_PASSPHRASES, networkIdOf, type Network } from "./network.ts";
 export { isContractAddress } from "./strkey.ts";
 export type { JsonValue } from "./json.ts";
-export { checkLockfile, formatReport, NetworkMismatchError } from "./check.ts";
+export { checkLockfile, formatDuration, formatReport, NetworkMismatchError } from "./check.ts";
 export type { Change, CheckReport, ContractResult, LedgerStamp, ReachState } from "./check.ts";
 export { EXIT, exitCodeOf, type Status } from "./exit.ts";
 export { createRpcTransport, readLedgerEntries, RpcError } from "./rpc.ts";
@@ -31,3 +31,22 @@ export { formatUpdateJson, formatUpdateMarkdown, formatUpdateText, isUpdateForma
 export type { UpdateFormat } from "./update-report.ts";
 export { buildChain, locateUpgrade, parseUpgradeEvent, readAuthorizers, scanUpgradeEvents } from "./upgrade.ts";
 export type { Authorizers, FoundLocation, TransactionInfo, UpgradeEvent, UpgradeLocation } from "./upgrade.ts";
+export { diffPending } from "./diff-pending.ts";
+export type { PendingDiff } from "./diff-pending.ts";
+export { evaluateRule, evaluateRules, indexStorage, keyFingerprint, PENDING_STATEMENT } from "./pending.ts";
+export type { DecodedValue, OutcomeState, PendingState, RuleOutcome } from "./pending.ts";
+export {
+  loadRules,
+  MAX_KEYS_PER_RULE,
+  MAX_RULES,
+  MAX_RULES_FILE_BYTES,
+  parseRules,
+  PRESETS,
+  resolveRules,
+  RULE_NAME,
+  RULES_FILE_NAME,
+  RulesError,
+  validateRules,
+  VALUE_TYPES,
+} from "./rules.ts";
+export type { FireWhen, KeyPart, KeyRead, KeySpec, Rule, ValueType } from "./rules.ts";

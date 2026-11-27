@@ -117,3 +117,21 @@ describe("getTransaction", () => {
     expect(sent).toEqual([]);
   });
 });
+
+describe("getLatestLedger close time", () => {
+  test("a close time sent as a string of digits, as the public provider does, becomes a number of seconds", async () => {
+    const { transport } = transportWith({ id: "ab", protocolVersion: 30, sequence: 77, closeTime: "1795759652" });
+    expect(await transport.getLatestLedger()).toEqual({ sequence: 77, closeTime: 1_795_759_652 });
+  });
+
+  test("a number is accepted, and an answer without one carries none", async () => {
+    expect(await transportWith({ sequence: 77, closeTime: 5 }).transport.getLatestLedger()).toEqual({ sequence: 77, closeTime: 5 });
+    expect(await transportWith({ sequence: 77 }).transport.getLatestLedger()).toEqual({ sequence: 77 });
+  });
+
+  test("a close time that is not a whole number of seconds is malformed", async () => {
+    for (const closeTime of ["soon", -1, 1.5, null, {}]) {
+      expect(await failure(transportWith({ sequence: 77, closeTime }).transport.getLatestLedger())).toMatchObject({ kind: "malformed" });
+    }
+  });
+});

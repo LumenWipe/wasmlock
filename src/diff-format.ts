@@ -52,6 +52,7 @@ export function formatDiffText(report: DiffReport): string {
   lines.push(`wasmlock diff ${report.contract.id}${label} on ${report.network}`);
   lines.push(`pinned ${report.pinnedHash}`);
   lines.push(`live   ${report.liveHash ?? "unknown"}${report.ledger === null ? "" : `  (ledger ${String(report.ledger)})`}`);
+  if (report.candidateHash !== undefined) lines.push(`candidate ${report.candidateHash}  (pending upgrade: the pinned interface is compared with this code)`);
   lines.push(usesLine(report));
   lines.push("");
   lines.push(`result: ${verdict(report)}`);
@@ -93,6 +94,7 @@ export function diffMarkdownLines(report: DiffReport): string[] {
   lines.push(`- Network: ${report.network}${report.ledger === null ? "" : `, ledger ${String(report.ledger)}`}`);
   lines.push(`- Pinned code hash: \`${report.pinnedHash}\``);
   lines.push(`- Live code hash: ${report.liveHash === null ? "unknown" : `\`${report.liveHash}\``}`);
+  if (report.candidateHash !== undefined) lines.push(`- Candidate code hash (pending upgrade, compared with the pin): \`${report.candidateHash}\``);
   lines.push(`- ${usesLine(report)}`);
   lines.push(`- Result: **${verdict(report)}**`);
   const counts = countsLine(report);
