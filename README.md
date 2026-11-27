@@ -9,8 +9,10 @@ the live ledger, documents what changed, and proposes a re-pin for a human to re
 accepts a new hash on its own, and it never signs or submits anything: it only reads.
 
 Status: early development. This release contains the lockfile format, its validator,
-`wasmlock check`, which compares a lockfile with the live ledger, and `wasmlock diff`, which
-compares the pinned interface with the interface of the code the contract runs now.
+`wasmlock check`, which compares a lockfile with the live ledger, `wasmlock diff`, which compares
+the pinned interface with the interface of the code the contract runs now, `wasmlock add`, which
+pins a live contract, and `wasmlock update`, which re-pins the contracts that drifted and writes a
+report for the pull request.
 
 ## Lockfile
 
@@ -38,6 +40,10 @@ wasmlock validate [file]   check that a lockfile is well formed
 wasmlock check [--lockfile <path>] [--network <name>] [--rpc <url>] [--json] [--timeout <ms>]
 wasmlock diff <contract-id> [--lockfile <path>] [--rpc <url>] [--network <name>]
               [--format text|json|md] [--uses a,b] [--timeout <ms>]
+wasmlock add <contract-id> [--lockfile <path>] [--network <name>] [--rpc <url>] [--label <text>]
+             [--uses a,b] [--no-snapshot] [--force] [--dry-run] [--timeout <ms>]
+wasmlock update [contract-id ...] [--lockfile <path>] [--network <name>] [--rpc <url>]
+                [--report-dir <path>] [--dry-run] [--format text|json] [--timeout <ms>]
 ```
 
 `check` reads the live ledger and reports, per contract:
@@ -61,6 +67,121 @@ lockfile or configuration error. When mixed, drift wins over pending over incomp
 `check` is read-only: it calls `getNetwork`, `getLatestLedger` and `getLedgerEntries`, holds no
 keys and submits nothing. It reads the instance, code and owner entries in batches of up to 200
 keys, so a check costs a few calls however many contracts the lockfile holds.
+
+## Adding a contract
+
+`wasmlock add <contract-id>` reads the live instance and its code, including the Wasm bytes, and
+writes one lockfile entry. Every field comes from a ledger read: `reach` (and, for an external
+reference, the owner's tag entry), `wasmHash`, `codeLedgerHint` and `instanceLedgerHint` (the
+`lastModifiedLedgerSeq` of the code and instance entries), `pinnedAt` (the latest ledger of the
+read), the interface digest and snapshot, `meta` and `imports`. Nothing is invented.
+
+- `--lockfile` defaults to `wasmlock.json`. If the file does not exist it is created, and
+  `--network mainnet|testnet` is then required. For an existing file `--network` must equal the
+  file's network.
+- `--label` and `--uses a,b` set the integrator's own fields. Each name in `--uses` must be a
+  function the live contract exports; one it does not export is a usage error that names it.
+- `--no-snapshot` stores the interface digest only. `wasmlock diff` against such a pin reports the
+  pinned side unavailable once the code moves, and `update` re-pins it without a classification.
+- An id that is already pinned is an error. `--force` replaces the entry whole: `label`, `uses` and
+  `pending` are not carried over, pass them again.
+- `--dry-run` prints the entry as JSON and writes nothing.
+
+The lockfile is written atomically (a temporary file in the same directory, then a rename), in
+canonical form, and only after the whole entry was built and validated.
+
+Exit codes: `0` pinned, `3` the contract could not be read completely (nothing is written), `4`
+usage, lockfile or configuration error, or a Stellar Asset Contract, which has no Wasm to pin.
+
+## Updating pins
+
+`wasmlock update [contract-id ...]` handles each named contract, or every contract when none is
+named, whose `check` status is drift:
+
+1. It finds the transaction that upgraded the contract (see below).
+2. It reads and snapshots the new code and classifies the interface change against the pinned
+   snapshot, with the contract's `uses`, exactly as `diff` does.
+3. It rewrites the pin: `wasmHash`, `reach` (including the owner entry of an external reference),
+   `codeLedgerHint`, `instanceLedgerHint`, `pinnedAt`, `interface`, `meta` and `imports`. `id`,
+   `label`, `uses` and `pending` are never touched. A pin that stored the digest only stays
+   digest-only.
+4. It writes the lockfile atomically, in canonical form, and a report directory (`--report-dir`,
+   default `wasmlock-report/`) with `report.json` and `report.md`.
+
+A clean contract is skipped and listed as unchanged. A contract whose check is incomplete is not
+updated and is listed with its reason, as is one that became a Stellar Asset Contract. A pin whose
+classification is breaking or potentially breaking is still updated, and flagged at the top of the
+report: whether the change is acceptable is the pull request's decision, so `update` never exits
+`1`. It takes only values read from the ledger, never a hash from an argument. It does not commit,
+push or open a pull request, and it runs only when invoked.
+
+If nothing was updated no report is written. With `--dry-run` nothing is written at all and the
+console shows what would change. `--format json` prints the report instead of the text summary.
+
+Exit codes: `0` every drifted contract was updated or nothing needed updating, `3` some contract
+could not be read completely or cannot be pinned (nothing is written for it; the others are still
+updated), `4` usage, lockfile or configuration error (an unknown contract id, a `uses` name the
+pinned interface lacks, a network mismatch). A provider failure while locating the upgrade or
+reading its authorizers also leaves that contract not updated, exit `3`.
+
+### Locating the upgrade
+
+Using only RPC calls, read-only:
+
+1. `getHealth` gives the retained ledger range. `getEvents` is called with a `system` filter on the
+   contract id and the `executable_update` topic, from the oldest retained ledger to the latest,
+   following the cursor. The scan makes at most 60 calls of 200 events; if the cap is hit the scan
+   is reported incomplete. A 7 day window takes about 14 calls.
+2. The upgrade is the last event whose new executable is the live code hash. Its chain is walked
+   back through the events, once, to the pinned hash. When several upgrades happened since the pin
+   (A to B to C) the whole chain is reported in ledger order and the pin is marked as having
+   skipped intermediate versions. If the chain does not lead back to the pinned hash the report
+   says so.
+3. `getTransaction` for the event's transaction hash. The envelope is hashed and must hash to that
+   transaction hash. The report gives the source account, the host function invoked at the top
+   level (contract id and function name), the authorization entries (source account credentials,
+   or addresses, marking contracts) and the envelope signature count and key hints. The nested call
+   path is not reconstructed: only the event's contract id identifies what changed, because an
+   upgrade can be nested several contracts deep.
+4. For each classic account involved (the transaction source, the operation source and the accounts
+   in the authorization entries) the account entry is read with `getLedgerEntries`, and its
+   thresholds and signers with weights are reported, labelled "as of the check, not as of the
+   upgrade ledger". At most 100 authorization addresses are listed and read; the rest are counted.
+
+When the event is outside the retained window, or no event upgrades to the live hash, the location
+is "unavailable", with the reason and the pin's `instanceLedgerHint` and `codeLedgerHint`.
+A transaction is never guessed.
+
+Limits, all stated in the report where they apply:
+
+- The public provider keeps about 7 days of events and transactions. An older upgrade is
+  unavailable. This version does not fetch older ledgers from the public ledger data lake.
+- Signers and thresholds are read when the tool runs, not at the upgrade ledger.
+- A CAP-85 owner tag that was repointed emits no event on the contract that references it. For
+  that drift the report says "no upgrade event exists for this kind of change" and gives the
+  `lastModifiedLedgerSeq` of the owner's tag entry. An instance that switched to or from an
+  external reference is reported as unavailable, as this version matches upgrade events to Wasm
+  hashes only.
+- Event matching reads the `executable_update` event as recorded on mainnet:
+  `[Symbol("executable_update"), ["Wasm", old hash], ["Wasm", new hash]]`.
+
+### The report
+
+`report.json` is the whole result, machine readable: per contract the outcome, the live state, the
+pin before and after, the classifier's report, the location and its authorizers, and the exit code.
+`report.md` is ready to paste as a pull request body. Its sections come in this order:
+
+1. a summary line (the tool proposes, a person decides) and a table of contract, label, old hash to
+   new hash, ledger and transaction, with lists of unchanged and not-updated contracts and, when
+   anything is breaking or potentially breaking, a warning;
+2. warnings (flags, skipped intermediate upgrades, an unavailable location, anything incomplete);
+3. the interface diff with its classification, as `diff --format md` prints it;
+4. the provenance: the upgrade transaction, who authorized it with signers and thresholds, and the
+   chain of upgrades;
+5. the lockfile change, before and after, per field;
+6. what a spec diff cannot tell you (the statement under "What the report does not say").
+
+The report never says a change is safe.
 
 ## Interface diff
 
@@ -175,8 +296,9 @@ bun run verify
 
 `bun scripts/strip-wasm.ts` writes stripped Wasm fixtures, and `bun scripts/make-fixture-lockfile.ts`
 writes the lockfiles and the replay data that let `diff` run offline (see `test/fixtures/README.md`).
-`bun scripts/record-fixtures.ts` records the RPC fixtures from public mainnet (opt-in, never run
-in CI). `WASMLOCK_LIVE=1 bun test` also runs the tests that read the real network.
+`bun scripts/record-fixtures.ts` records the RPC fixtures from public mainnet and
+`bun scripts/record-upgrades.ts` the upgrade events, transactions and accounts (both opt-in, never
+run in CI). `WASMLOCK_LIVE=1 bun test` also runs the tests that read the real network.
 
 Requires bun for development; the published package runs on Node 22 or newer.
 

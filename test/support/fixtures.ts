@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import type { ContractEntry, Lockfile } from "../../src/lockfile.ts";
 import { networkIdOf, NETWORK_PASSPHRASES } from "../../src/network.ts";
-import type { RawLedgerEntry } from "../../src/rpc.ts";
+import type { RawEvent, RawLedgerEntry, RawTransaction } from "../../src/rpc.ts";
+import { FakeLedger, type FakeOptions } from "./fake.ts";
 
 export const AQUARIUS_ROUTER = "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK";
 export const SOROSWAP_AGGREGATOR = "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4";
@@ -46,4 +47,28 @@ export function pin(id: string, wasmHash: string, extra: Partial<ContractEntry> 
 
 export function lockfileOf(contracts: readonly ContractEntry[], network: "mainnet" | "testnet" = "mainnet"): Lockfile {
   return { version: 1, network, networkId: networkIdOf(NETWORK_PASSPHRASES[network]), contracts };
+}
+
+interface RecordedExchange {
+  readonly request: { readonly method: string };
+  readonly response: { readonly result: Record<string, unknown> };
+}
+
+/**
+ * A fake provider that answers like the recorded mainnet upgrades: the two instances and the code
+ * entries of both versions of each contract (`diff-upgrades.json`), the events, transactions and
+ * source accounts recorded for the two upgrades (`upgrade-events.json`), and the USDC Stellar Asset
+ * Contract (`mainnet.json`). `latestLedger` is the one the entries were read at.
+ */
+export function recordedLedger(options: FakeOptions = {}): FakeLedger {
+  const exchanges = readFixture("upgrade-events.json").exchanges as readonly RecordedExchange[];
+  const of = (method: string): RecordedExchange[] => exchanges.filter((exchange) => exchange.request.method === method);
+  const health = of("getHealth")[0]?.response.result as { latestLedger: number; oldestLedger: number };
+  return new FakeLedger([...entriesOf("mainnet.json"), ...entriesOf("diff-upgrades.json"), ...entriesOf("upgrade-events.json")], {
+    latestLedger: health.latestLedger,
+    oldestLedger: health.oldestLedger,
+    events: of("getEvents").flatMap((exchange) => exchange.response.result["events"] as RawEvent[]),
+    transactions: new Map(of("getTransaction").map((exchange) => [exchange.response.result["txHash"] as string, exchange.response.result as unknown as RawTransaction])),
+    ...options,
+  });
 }
