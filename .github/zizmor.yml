@@ -6,6 +6,9 @@ rules:
       # package has no runtime dependency: the install adds exactly that one package, and the
       # code inlined in it is fixed by bun.lock (see "Supply chain" in the README).
       - action.yml
+      # The package job installs the tarball it just packed from this checkout, to prove that the
+      # install adds exactly one package. That install is the test, not a dependency of the build.
+      - ci.yml
   self-repository:
     ignore:
       # The self test runs the action of this very checkout with `uses: ./`. actionlint 1.7.12 does

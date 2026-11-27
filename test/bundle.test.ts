@@ -91,7 +91,8 @@ describe("the bundle", () => {
     }
     expect(readFileSync(join(first, "THIRD_PARTY_NOTICES.txt")).equals(readFileSync(join(second, "THIRD_PARTY_NOTICES.txt")))).toBe(true);
     expect(readFileSync(join(first, "dist", "cli.js")).equals(readFileSync(join(dir, "dist", "cli.js")))).toBe(true);
-  });
+    // Two full builds, declarations included: about 6 seconds on a CI runner, above bun's default of 5.
+  }, 120_000);
 
   test("fits the size budget", () => {
     expect(statSync(join(dir, "dist", "cli.js")).size).toBeLessThan(CLI_BUDGET);
