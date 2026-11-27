@@ -9,7 +9,7 @@ import { codeKey } from "../src/ledger.ts";
 import { parseLockfile, type ContractEntry, type Lockfile } from "../src/lockfile.ts";
 import { parseRules } from "../src/rules.ts";
 import { snapshotFromWasm } from "../src/spec.ts";
-import { codeEntryWithBytesXdr, entryFor, hashVal, rawEntry, stored, syntheticContractId, syntheticHash, u64Val, variantKey, wasmExecutable } from "./support/builders.ts";
+import { codeEntryWithBytesXdr, entryFor, hashOfCode, hashVal, rawEntry, stored, syntheticContractId, syntheticHash, u64Val, variantKey, wasmExecutable } from "./support/builders.ts";
 import { FakeLedger } from "./support/fake.ts";
 import { failure } from "./support/failure.ts";
 import { AQUARIUS_ROUTER, entriesOf, lockfileOf, pendingLedger, pin, ROUTER_HASH, ROUTER_HASH_BEFORE, SOROSWAP_AGGREGATOR } from "./support/fixtures.ts";
@@ -149,12 +149,13 @@ describe("diff --pending on a contract that is not pending, or cannot be diffed"
 });
 
 describe("synthetic pending upgrades", () => {
-  const live = syntheticHash("live");
-  const next = syntheticHash("candidate");
   const other = syntheticHash("other candidate");
   const spec = (...entries: Parameters<typeof specBytes>[0]): number[] => customSection("contractspecv0", specBytes(entries));
   const liveWasm = module(spec(fnEntry("f", [["a", u32()]], [u32()]), structEntry("S", [["x", u32()]])), customSection("contractmetav0", metaBytes([metaEntry("rsver", "1")])));
   const candidateWasm = module(spec(fnEntry("f", [["a", u32()], ["b", u32()]], [u32()]), structEntry("S", [["x", u32()]])), customSection("contractmetav0", metaBytes([metaEntry("rsver", "1")])));
+  // The tool checks that code bytes hash to the hash they are requested under, so the hashes are the bytes' own.
+  const live = hashOfCode(liveWasm);
+  const next = hashOfCode(candidateWasm);
   const rules = parseRules(
     JSON.stringify({
       version: 1,
@@ -173,13 +174,13 @@ describe("synthetic pending upgrades", () => {
       [
         entryFor.instance(id, wasmExecutable(live), 100, 5_000_000, storage),
         entryFor.codeWithBytes(live, liveWasm),
-        ...(withCandidate === null ? [] : [entryFor.codeWithBytes(next, withCandidate)]),
+        ...(withCandidate === null ? [] : [entryFor.codeWithBytes(hashOfCode(withCandidate), withCandidate)]),
       ],
       { closeTime: 100 },
     );
     return { lockfile, ledger };
   }
-  const queuedA = (): xdr.ScMapEntry[] => [stored(variantKey("QueuedA"), u64Val(500n)), stored(variantKey("NextA"), hashVal(next))];
+  const queuedA = (candidate = next): xdr.ScMapEntry[] => [stored(variantKey("QueuedA"), u64Val(500n)), stored(variantKey("NextA"), hashVal(candidate))];
 
   test("the candidate is diffed, not the live code: a change only the candidate has is found", async () => {
     const id = syntheticContractId("candidate-only");
@@ -209,7 +210,8 @@ describe("synthetic pending upgrades", () => {
 
   test("a candidate that does not parse is exit 3 with the reason", async () => {
     const id = syntheticContractId("bad-candidate");
-    const { lockfile, ledger } = setup(id, queuedA(), {}, Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]));
+    const garbage = Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]);
+    const { lockfile, ledger } = setup(id, queuedA(hashOfCode(garbage)), {}, garbage);
     const report = reportOf(await diffPending(lockfile, id, ledger, undefined, rules));
     expect(report.exitCode).toBe(3);
     expect(report.reasons.join(" ")).toContain("the candidate code cannot be read");

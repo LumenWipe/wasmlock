@@ -119,15 +119,43 @@ function externalOwner(id: string): xdr.ScAddress {
   return executable.externalRef.executableOwner;
 }
 
-describe("decodeCodeEntryWithBytes", () => {
-  test("returns the hash and the code bytes, and rejects what is not a code entry", async () => {
-    const { decodeCodeEntryWithBytes, DecodeError } = await import("../src/ledger.ts");
-    const { codeEntryWithBytesXdr, syntheticHash, tagEntryXdr, syntheticContractId } = await import("./support/builders.ts");
-    const hash = syntheticHash("bytes");
-    const out = decodeCodeEntryWithBytes(codeEntryWithBytesXdr(hash, Uint8Array.from([1, 2, 3])));
-    expect(out.hash).toBe(hash);
-    expect([...out.code]).toEqual([1, 2, 3]);
-    expect(() => decodeCodeEntryWithBytes(tagEntryXdr(syntheticContractId("o"), "t", hash))).toThrow(DecodeError);
-    expect(() => decodeCodeEntryWithBytes("not xdr")).toThrow(DecodeError);
+describe("decodeVerifiedCode", () => {
+  test("returns the code bytes of an entry whose bytes hash to the requested hash", async () => {
+    const { decodeVerifiedCode } = await import("../src/ledger.ts");
+    const { codeEntryWithBytesXdr, hashOfCode } = await import("./support/builders.ts");
+    const code = Uint8Array.from([1, 2, 3]);
+    const hash = hashOfCode(code);
+    expect([...decodeVerifiedCode(codeEntryWithBytesXdr(hash, code), hash)]).toEqual([1, 2, 3]);
+  });
+
+  test("rejects what is not a code entry, and a key that is not the requested hash", async () => {
+    const { decodeVerifiedCode, DecodeError } = await import("../src/ledger.ts");
+    const { codeEntryWithBytesXdr, hashOfCode, syntheticHash, tagEntryXdr, syntheticContractId } = await import("./support/builders.ts");
+    const code = Uint8Array.from([1, 2, 3]);
+    const hash = hashOfCode(code);
+    expect(() => decodeVerifiedCode(tagEntryXdr(syntheticContractId("o"), "t", hash), hash)).toThrow(DecodeError);
+    expect(() => decodeVerifiedCode("not xdr", hash)).toThrow(DecodeError);
+    expect(() => decodeVerifiedCode(codeEntryWithBytesXdr(syntheticHash("x"), code), hash)).toThrow("another hash than its key");
+  });
+
+  test("bytes that hash to another hash are a CodeHashMismatchError: empty, one byte off, other code", async () => {
+    const { decodeVerifiedCode, CodeHashMismatchError } = await import("../src/ledger.ts");
+    const { codeEntryWithBytesXdr, hashOfCode } = await import("./support/builders.ts");
+    const code = Uint8Array.from([1, 2, 3, 4]);
+    const hash = hashOfCode(code);
+    for (const served of [new Uint8Array(), Uint8Array.from([1, 2, 3, 5]), Uint8Array.from([1, 2, 3]), Uint8Array.from([9, 9])]) {
+      expect(() => decodeVerifiedCode(codeEntryWithBytesXdr(hash, served), hash)).toThrow(CodeHashMismatchError);
+    }
+    expect(() => decodeVerifiedCode(codeEntryWithBytesXdr(hash, new Uint8Array()), hash)).toThrow("does not hash to the requested hash");
+  });
+
+  test("a 1 MiB module is hashed in well under a second", async () => {
+    const { decodeVerifiedCode } = await import("../src/ledger.ts");
+    const { codeEntryWithBytesXdr, hashOfCode } = await import("./support/builders.ts");
+    const code = new Uint8Array(1024 * 1024).fill(7);
+    const xdr = codeEntryWithBytesXdr(hashOfCode(code), code);
+    const started = performance.now();
+    expect(decodeVerifiedCode(xdr, hashOfCode(code)).length).toBe(code.length);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

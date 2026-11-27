@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { validateLockfile, serializeLockfile } from "../src/lockfile.ts";
 import { NETWORK_PASSPHRASES } from "../src/network.ts";
@@ -20,7 +21,6 @@ import { CORPUS } from "../test/support/hostile.ts";
 
 const ID = syntheticContractId("hostile contract");
 const PINNED = syntheticHash("hostile pinned");
-const LIVE = syntheticHash("hostile live");
 const LEDGER = 1_000_000;
 
 // A lone surrogate cannot be in a Wasm string, and the label avoids invisible characters so the
@@ -28,6 +28,8 @@ const LEDGER = 1_000_000;
 const meta: (readonly [string, string])[] = CORPUS.filter((entry) => !entry.name.includes("surrogate")).map((entry, index) => [`k${String(index).padStart(2, "0")}`, entry.text]);
 meta.push(["long", "y".repeat(3_000)]);
 const live = build({ spec: hostileSpec(5, true), meta, imports: [["@everyone", "<img src=x>"], ["`", "a|b"]] });
+// The tool checks that a code entry's bytes hash to the hash they were requested under.
+const LIVE = createHash("sha256").update(live).digest("hex");
 
 const pinned = benign();
 const read = snapshotFromWasm(pinned);

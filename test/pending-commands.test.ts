@@ -11,7 +11,7 @@ import { snapshotFromWasm } from "../src/spec.ts";
 import { entryFor, hashVal, stored, syntheticContractId, syntheticHash, u64Val, variantKey, wasmExecutable } from "./support/builders.ts";
 import { FakeLedger } from "./support/fake.ts";
 import { failure } from "./support/failure.ts";
-import { AQUARIUS_ROUTER, entriesOf, pendingLedger, ROUTER_HASH, ROUTER_HASH_BEFORE, recordedLedger } from "./support/fixtures.ts";
+import { AQUARIUS_ROUTER, entriesOf, pendingLedger, realWasm, ROUTER_HASH, ROUTER_HASH_BEFORE, recordedLedger } from "./support/fixtures.ts";
 
 const lockfileFixture = (name: string): Lockfile => parseLockfile(readFileSync(new URL(`./fixtures/lockfile/${name}`, import.meta.url), "utf8"));
 const stripped = (hash: string): Uint8Array => new Uint8Array(readFileSync(new URL(`./fixtures/wasm/${hash}.stripped.wasm`, import.meta.url)));
@@ -49,8 +49,7 @@ describe("add --pending", () => {
 
   test("keys that are not in the instance storage now warn, and the rule is recorded all the same", async () => {
     const id = syntheticContractId("no-keys");
-    const hash = syntheticHash("no-keys code");
-    const ledger = new FakeLedger([entryFor.instance(id, wasmExecutable(hash)), entryFor.codeWithBytes(hash, stripped(ROUTER_HASH))]);
+    const ledger = new FakeLedger([entryFor.instance(id, wasmExecutable(ROUTER_HASH)), entryFor.codeWithBytes(ROUTER_HASH, realWasm(ROUTER_HASH))]);
     const result = await addContract(emptyLockfile("mainnet"), ledger, { id, snapshot: true, force: false, pending: ["aquarius-timelock"] });
     if (result.status !== "added") throw new Error(result.status);
     expect(result.entry.pending).toEqual(["aquarius-timelock"]);
@@ -61,9 +60,8 @@ describe("add --pending", () => {
 
   test("a key that is present but cannot be read warns", async () => {
     const id = syntheticContractId("bad-key");
-    const hash = syntheticHash("bad-key code");
     const storage = [stored(variantKey("UpgradeDeadline"), hashVal(syntheticHash("x")))];
-    const ledger = new FakeLedger([entryFor.instance(id, wasmExecutable(hash), 100, 5_000_000, storage), entryFor.codeWithBytes(hash, stripped(ROUTER_HASH))]);
+    const ledger = new FakeLedger([entryFor.instance(id, wasmExecutable(ROUTER_HASH), 100, 5_000_000, storage), entryFor.codeWithBytes(ROUTER_HASH, realWasm(ROUTER_HASH))]);
     const result = await addContract(emptyLockfile("mainnet"), ledger, { id, snapshot: true, force: false, pending: ["aquarius-timelock"] });
     if (result.status !== "added") throw new Error(result.status);
     expect(result.warnings[0]).toContain("cannot be read from this contract now");
@@ -71,7 +69,7 @@ describe("add --pending", () => {
 
   test("added while an upgrade is pending, the pin is the live code and not the candidate", async () => {
     const ledger = new FakeLedger(
-      [...pendingLedger().pool.values()].map((entry) => (entry.key === codeKey(ROUTER_HASH_BEFORE) ? entryFor.codeWithBytes(ROUTER_HASH_BEFORE, stripped(ROUTER_HASH_BEFORE), entry.lastModifiedLedgerSeq, entry.liveUntilLedgerSeq) : entry)),
+      [...pendingLedger().pool.values()].map((entry) => (entry.key === codeKey(ROUTER_HASH_BEFORE) ? entryFor.codeWithBytes(ROUTER_HASH_BEFORE, realWasm(ROUTER_HASH_BEFORE), entry.lastModifiedLedgerSeq, entry.liveUntilLedgerSeq) : entry)),
       { latestLedger: 65_560_340, closeTime: 1_795_087_743 },
     );
     const result = await addContract(emptyLockfile("mainnet"), ledger, { id: AQUARIUS_ROUTER, snapshot: true, force: false, pending: ["aquarius-timelock"] });

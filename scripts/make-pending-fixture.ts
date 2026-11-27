@@ -16,7 +16,7 @@ import { parseLockfile, serializeLockfile } from "../src/lockfile.ts";
  *   is the new hash (2f8e7d7f...), `UpgradeDeadline` is 1795346903 (the close time plus three
  *   days) and the executable is still the OLD hash (c99539b0...). The sequence of the latest ledger
  *   (65560340) and its close time (1795087743) are chosen, shortly after the commit.
- *   The code entries are the recorded one of the old hash and the stripped-Wasm one of the new
+ *   The code entries are the recorded one of the old hash and the full-Wasm one of the new
  *   hash (as in rpc/diff-upgrades.json).
  * - test/fixtures/lockfile/diff-aquarius-pending.json is diff-aquarius.json with the
  *   `aquarius-timelock` rule named under `pending`.
@@ -118,7 +118,7 @@ const fixture = {
     "RECONSTRUCTED, not recorded. The Aquarius router instance entry as it stood after commit_upgrade and before apply_upgrade, " +
     "rebuilt from the real instance entry in mainnet.json: FutureWASM is the new hash, UpgradeDeadline is 1795346903 and the executable " +
     "is the old hash, as the decoded commit transaction (ledger 65560332) shows. The latest ledger and its close time are chosen. " +
-    "The code entries are the recorded one of the old hash and the stripped-Wasm one of the new hash. See test/fixtures/README.md.",
+    "The code entries are the recorded one of the old hash and the full-Wasm one of the new hash. See test/fixtures/README.md.",
   elided: [],
   exchanges: [
     network,

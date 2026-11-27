@@ -8,7 +8,7 @@ import { emptyLockfile, parseLockfile, serializeLockfile, validateLockfile, type
 import { NETWORK_PASSPHRASES } from "../src/network.ts";
 import { RpcError } from "../src/rpc.ts";
 import { snapshotFromWasm } from "../src/spec.ts";
-import { entryFor, externalExecutable, syntheticContractId, syntheticHash, wasmExecutable } from "./support/builders.ts";
+import { entryFor, hashOfCode, externalExecutable, syntheticContractId, syntheticHash, wasmExecutable } from "./support/builders.ts";
 import { FakeLedger } from "./support/fake.ts";
 import { failure } from "./support/failure.ts";
 import { AQUARIUS_ROUTER, lockfileOf, pin, recordedLedger, ROUTER_HASH, USDC_SAC } from "./support/fixtures.ts";
@@ -149,7 +149,7 @@ describe("an external reference (synthetic)", () => {
     const owner = syntheticContractId("owner");
     const spec = customSection("contractspecv0", specBytes([fnEntry("f", [["a", u32()]], [u32()])]));
     const code = module(spec, customSection("contractmetav0", metaBytes([metaEntry("rsver", "1")])), importSection([["l", "_"]]));
-    const hash = syntheticHash("owner tag hash");
+    const hash = hashOfCode(code);
     const ledger = new FakeLedger(
       [entryFor.instance(consumer, externalExecutable(owner, "stable"), 150), entryFor.tag(owner, "stable", hash, 777), entryFor.codeWithBytes(hash, code, 700)],
       { latestLedger: 1_000_000 },
