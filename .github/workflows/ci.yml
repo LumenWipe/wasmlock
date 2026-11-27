@@ -126,9 +126,23 @@ jobs:
           npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
           node -e '
             const [pack] = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-            const bad = pack.files.map((f) => f.path).filter((p) => !/^(dist\/|schema\/|LICENSE$|README\.md$|package\.json$)/.test(p));
+            const paths = pack.files.map((f) => f.path);
+            const bad = paths.filter((p) => !/^(dist\/|schema\/|LICENSE$|README\.md$|package\.json$|THIRD_PARTY_NOTICES\.txt$)/.test(p));
             if (bad.length > 0) { console.error("unexpected files:", bad); process.exit(1); }
+            if (!paths.includes("THIRD_PARTY_NOTICES.txt")) { console.error("the notices are missing"); process.exit(1); }
           ' "$RUNNER_TEMP/pack.json"
+      - name: Installing the tarball adds exactly one package
+        run: |
+          name="$(npm pack --silent --pack-destination "$RUNNER_TEMP")"
+          npm install --prefix "$RUNNER_TEMP/one" --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$name"
+          npm ls --prefix "$RUNNER_TEMP/one" --all --json > "$RUNNER_TEMP/ls.json"
+          node -e '
+            const ls = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const names = Object.keys(ls.dependencies ?? {});
+            if (names.length !== 1 || names[0] !== "wasmlock") { console.error("installed:", names); process.exit(1); }
+            if (ls.dependencies.wasmlock.dependencies !== undefined) { console.error("wasmlock has dependencies"); process.exit(1); }
+          ' "$RUNNER_TEMP/ls.json"
+          node "$RUNNER_TEMP/one/node_modules/wasmlock/dist/cli.js" --help > /dev/null
 
   action:
     name: self test of the action
@@ -203,6 +217,18 @@ jobs:
           test "$DRIFT" = 0
           test "$CLEAN" = 2
           test -s "$REPORT"
+      - name: Assert that the action installed exactly one package
+        run: |
+          shopt -s nullglob
+          installs=("$RUNNER_TEMP"/wasmlock-action.*)
+          test "${#installs[@]}" -ge 1
+          for dir in "${installs[@]}"; do
+            # The glob skips dot files such as .package-lock.json: what is left are packages.
+            packages=("$dir"/node_modules/*)
+            test "${#packages[@]}" -eq 1
+            test "${packages[0]}" = "$dir/node_modules/wasmlock"
+            test ! -d "$dir/node_modules/wasmlock/node_modules"
+          done
       - name: Run the action on a drifted pin, which must fail the step
         id: drift
         continue-on-error: true

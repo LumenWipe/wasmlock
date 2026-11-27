@@ -467,6 +467,33 @@ the toolchain, the source or the build first, then the others in sorted order); 
 existed one more entry, `wasmlock.meta.dropped`, records how many were left out. The validator holds
 a lockfile to these bounds.
 
+## Supply chain
+
+What is published: one npm package, `wasmlock`, whose `dist/cli.js` and `dist/index.js` are
+self-contained bundles. It has no runtime dependencies: it declares no `dependencies`, `peerDependencies` or `optionalDependencies`
+and has no install scripts, so `npm install wasmlock` adds exactly one package to a project or to a
+CI job, and nothing resolved at install time can change what runs. The Stellar SDK and everything it
+needs are inlined, not installed.
+
+How the inlined code is pinned: the versions that go into the bundle are the ones `bun.lock` fixes
+(the SDK is a development dependency at an exact version, installed with `bun install
+--frozen-lockfile` in CI), and they change only through a reviewed pull request, such as the weekly
+grouped update of `.github/dependabot.yml`. A bumped dependency changes the code that the next
+release runs in users' CI, so it is reviewed as such. `THIRD_PARTY_NOTICES.txt`, in the package,
+lists every package that ended up in the bundle with its exact version, license and license text. It
+is produced by the build from the bundler's own list of the files it read. The build fails on a
+license outside the permissive list in `scripts/allowed-licenses.json`, so a new dependency forces a
+decision.
+
+Reproducible build: `bun run build` (Bun 1.3.14) bundles without minification and without source
+maps, so the output can be read, and building twice gives byte-identical `dist/cli.js`,
+`dist/index.js` and `THIRD_PARTY_NOTICES.txt`. Tests check that, that the bundle imports nothing but
+Node.js built-ins, and that the published types do not need the Stellar SDK (they do use the global
+`fetch` types, which `@types/node` provides).
+
+Not yet done: publishing with npm provenance, so that a release can be traced to the commit and the
+workflow that built it. That belongs to the release process and is not claimed here.
+
 ## Development
 
 ```
@@ -720,10 +747,10 @@ These apply to both modes. The ones that belong to `propose` are listed after th
   whole text. It reaches only the process of the CLI, through `WASMLOCK_RPC_HEADERS`; it is never
   put on a command line, printed, or written to a file.
 - The tool is installed from npm at run time into the runner temp directory, at the exact version
-  you give, with `npm install --ignore-scripts`. npm resolves the transitive dependencies of the
-  package at install time and this action does not lock them: a run installs the versions npm
-  resolves that day. The installed package is the one that renders the text, so the glue and the
-  CLI neutralize with the same code.
+  you give, with `npm install --ignore-scripts`. The package has no runtime dependencies and no
+  install scripts, so the install adds exactly one package and runs none of its code; the third
+  party code it contains was fixed when it was built (see "Supply chain"). The installed package is
+  the one that renders the text, so the glue and the CLI neutralize with the same code.
 - In `propose` mode the token is used by the REST client of the action and by nothing else: it is
   not in the environment or on the command line of the CLI, in any URL, log line, annotation,
   summary, output or file. It is masked before any step runs. The client sends it only in an

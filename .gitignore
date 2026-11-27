@@ -2,3 +2,4 @@ node_modules
 dist
 *.log
 .DS_Store
+THIRD_PARTY_NOTICES.txt

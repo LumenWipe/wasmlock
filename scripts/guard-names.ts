@@ -28,6 +28,13 @@ const BANNED: readonly { readonly label: string; readonly pattern: RegExp }[] = 
   { label: "tool attribution", pattern: new RegExp(ATTRIBUTION.join("|"), "i") },
 ];
 
+/**
+ * Files the guard does not read. `bun.lock` is a lockfile. `THIRD_PARTY_NOTICES.txt` is a build
+ * product that holds the license texts of the inlined packages exactly as their authors wrote them,
+ * which may contain a character or a name this guard forbids in our own text; it is not ours to edit.
+ */
+export const EXEMPT: ReadonlySet<string> = new Set(["bun.lock", "THIRD_PARTY_NOTICES.txt"]);
+
 export interface Violation {
   readonly file: string;
   readonly line: number;
@@ -56,7 +63,7 @@ export function trackedTextFiles(): Map<string, string> {
     encoding: "utf8",
   });
   const files = new Map<string, string>();
-  for (const file of listed.split("\0").filter((f) => f.length > 0 && f !== "bun.lock")) {
+  for (const file of listed.split("\0").filter((f) => f.length > 0 && !EXEMPT.has(f))) {
     files.set(file, readFileSync(file, "utf8"));
   }
   return files;

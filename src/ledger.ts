@@ -46,6 +46,7 @@ export function tagKey(owner: string, tag: string): string {
 }
 
 /** Describes an executable arm. Anything but the three known arms is `unknown`, never a guess. */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function describeExecutable(executable: xdr.ContractExecutable): Executable {
   switch (executable.type) {
     case "contractExecutableWasm":
@@ -94,6 +95,7 @@ export function decodeInstanceEntry(entryXdr: string): Executable {
  * The instance storage map of an instance entry: the key and value of every entry, in ledger
  * order. Empty when the instance has no storage.
  */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function decodeInstanceStorage(entryXdr: string): readonly xdr.ScMapEntry[] {
   const data = decodeEntryData(entryXdr);
   if (data.type !== "contractData") throw new DecodeError("the instance entry is not contract data");

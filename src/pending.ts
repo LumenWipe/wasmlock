@@ -56,6 +56,7 @@ type Slot = xdr.ScVal | typeof DUPLICATE;
  * matches. Null for a key shape no rule can name (a map, a number, a Vec of more than the allowed
  * parts or of parts that are not simple), which are skipped.
  */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function keyFingerprint(key: xdr.ScVal): string | null {
   if (key.type === "scvSymbol") {
     const text = symbolText(key.sym);
@@ -100,6 +101,7 @@ function partOf(item: xdr.ScVal): KeyPart | null {
  * Indexes the storage by fingerprint, once: matching a rule key is then one Map lookup, never a
  * scan of the storage.
  */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function indexStorage(storage: readonly xdr.ScMapEntry[]): ReadonlyMap<string, Slot> {
   const index = new Map<string, Slot>();
   for (const entry of storage) {
@@ -173,6 +175,7 @@ function unreadable(rule: Rule, reason: string, values: Record<string, DecodedVa
  * candidate differs from the live code hash. A key that is present but cannot be decoded makes the
  * rule `unreadable`, never idle: a contract is not called clean on a value that was not understood.
  */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function evaluateRule(
   rule: Rule,
   index: ReadonlyMap<string, Slot>,
@@ -247,6 +250,7 @@ export function evaluateRule(
  * the code the contract runs now. `closeTime` is the close time of the latest ledger, from the RPC
  * and never from the machine clock.
  */
+/** @internal Not part of the published types: its signature names a Stellar SDK type. */
 export function evaluateRules(
   rules: readonly Rule[],
   storage: readonly xdr.ScMapEntry[],

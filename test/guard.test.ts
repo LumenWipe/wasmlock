@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findViolations, trackedTextFiles } from "../scripts/guard-names.ts";
+import { EXEMPT, findViolations, trackedTextFiles } from "../scripts/guard-names.ts";
 
 const org = ["Lumen", "Wipe"].join("");
 const dash = String.fromCharCode(0x2014);
@@ -32,6 +32,11 @@ describe("guard", () => {
     expect(findViolations(files({ "a.md": `a ${dash} b` }))).toHaveLength(1);
     expect(findViolations(files({ "a.md": ["Co-Authored", "-By: someone"].join("") }))).toHaveLength(1);
     expect(findViolations(files({ "a.md": ["Gener", "ated with a tool"].join("") }))).toHaveLength(1);
+  });
+
+  test("does not read the notices file, whose license texts are the authors' own", () => {
+    expect(EXEMPT.has("THIRD_PARTY_NOTICES.txt")).toBe(true);
+    expect(EXEMPT.has("README.md")).toBe(false);
   });
 
   test("requires the package name", () => {
