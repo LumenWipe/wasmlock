@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report a vulnerability here: use the private report link on the issue chooser.
+        Do not paste secrets. Remove API keys, tokens and RPC headers (`WASMLOCK_RPC_HEADERS`, the
+        `rpc-headers` input) from everything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: wasmlock version
+      description: The output of `npm ls wasmlock`, the Action's `version` input, or the commit.
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Node version and operating system
+      description: For example Node 22.12 on Ubuntu 24.04.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command or workflow
+      description: The exact command line, or the Action step with its inputs. Leave secrets out.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: The output and the exit code
+      description: What the tool printed. Remove RPC headers, tokens and anything else private first.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Which RPC endpoint you used (the host only), and which contract if it is public.

@@ -26,6 +26,10 @@
     }
   },
   "files": ["dist", "schema", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.txt"],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "bun scripts/build.ts",
     "typecheck": "tsc --noEmit",

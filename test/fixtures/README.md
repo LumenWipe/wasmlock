@@ -140,4 +140,4 @@ hostile label; the replay serves a ledger where the same contract runs a module 
 (the whole corpus of `test/support/hostile.ts` except lone surrogates, which UTF-8 cannot carry, and
 one 3,000 character value), spec names and host imports are hostile strings: mentions, links,
 images, html, backticks, escape sequences, bidirectional and zero-width characters. They exercise
-the rules of "Untrusted text" in the README, in the unit tests and in the offline CI run.
+the rules of [Untrusted text](../../docs/security-model.md#untrusted-text), in the unit tests and in the offline CI run.

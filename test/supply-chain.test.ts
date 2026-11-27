@@ -70,24 +70,32 @@ describe("dependabot", () => {
   });
 });
 
-describe("the README", () => {
+describe("the documentation of the supply chain", () => {
+  const doc = read("docs/supply-chain.md");
   const readme = read("README.md");
 
   test("no longer says npm resolves the dependencies at install time", () => {
-    expect(readme).not.toMatch(/resolves the transitive dependencies/);
-    expect(readme).not.toMatch(/does not lock them/);
+    for (const text of [doc, readme]) {
+      expect(text).not.toMatch(/resolves the transitive dependencies/);
+      expect(text).not.toMatch(/does not lock them/);
+    }
   });
 
-  test("has a supply chain section that does not claim provenance", () => {
-    const start = readme.indexOf("\n## Supply chain");
-    expect(start).toBeGreaterThan(-1);
-    const rest = readme.slice(start + 1);
-    const section = rest.slice(0, rest.indexOf("\n## ", 3) === -1 ? undefined : rest.indexOf("\n## ", 3));
-    expect(section).toContain("no runtime dependencies");
-    expect(section).toContain("THIRD_PARTY_NOTICES.txt");
-    expect(section).toContain("bun.lock");
-    expect(section).toMatch(/not yet/i);
-    expect(section).toMatch(/provenance/);
-    expect(section).not.toMatch(/is published with provenance|carries provenance|has provenance/i);
+  test("says what is published and how the inlined code is pinned", () => {
+    expect(doc).toContain("no runtime dependencies");
+    expect(doc).toContain("THIRD_PARTY_NOTICES.txt");
+    expect(doc).toContain("bun.lock");
+    expect(doc).toContain("scripts/allowed-licenses.json");
+  });
+
+  test("does not claim provenance before anything is published", () => {
+    expect(doc).toContain("Nothing has been published yet");
+    expect(readme).toContain("Nothing is published yet");
+    for (const text of [doc, readme]) expect(text).not.toMatch(/is published with provenance|carries provenance|has provenance/i);
+  });
+
+  test("says the package is not on npm until the first release", () => {
+    expect(readme).toMatch(/not on npm until the first release/);
+    expect(doc).toMatch(/package is not on npm/);
   });
 });
