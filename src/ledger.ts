@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Address, xdr } from "@stellar/stellar-sdk/base";
 
 /** The ledger bytes are not what the schema says they are. Reported as an incomplete read. */
@@ -122,12 +123,27 @@ export function decodeCodeEntry(entryXdr: string): string {
   return hex(data.contractCode.hash.toBytes());
 }
 
+/** The code bytes of a code entry do not hash to the hash they were requested under. */
+export class CodeHashMismatchError extends DecodeError {
+  constructor() {
+    super("the code the provider returned does not hash to the requested hash");
+    this.name = "CodeHashMismatchError";
+  }
+}
+
 /**
- * The hash and the code bytes of a code entry. Only `diff` calls this: it reads the interface out
- * of the live code. `check` keeps to {@link decodeCodeEntry} and never touches the bytes.
+ * The code bytes of a code entry that was requested under `requestedHash`. A Soroban code hash is
+ * the SHA-256 of the Wasm bytes, so this proves that the provider served the code that was asked
+ * for: the entry must carry the requested hash in its key AND the bytes must hash to it. The bytes
+ * are hashed once, here, before anything parses them; a provider that serves other bytes under the
+ * hash gets a {@link CodeHashMismatchError} and its bytes are never parsed. `check` keeps to
+ * {@link decodeCodeEntry} and never touches the bytes.
  */
-export function decodeCodeEntryWithBytes(entryXdr: string): { readonly hash: string; readonly code: Uint8Array } {
+export function decodeVerifiedCode(entryXdr: string, requestedHash: string): Uint8Array {
   const data = decodeEntryData(entryXdr);
   if (data.type !== "contractCode") throw new DecodeError("the code entry is not contract code");
-  return { hash: hex(data.contractCode.hash.toBytes()), code: data.contractCode.code };
+  if (hex(data.contractCode.hash.toBytes()) !== requestedHash) throw new DecodeError("the code entry holds another hash than its key");
+  const code = data.contractCode.code;
+  if (createHash("sha256").update(code).digest("hex") !== requestedHash) throw new CodeHashMismatchError();
+  return code;
 }

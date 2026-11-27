@@ -9,6 +9,7 @@ information. The pending-upgrade rules are in [rules.md](rules.md), the lockfile
 ## Synopsis
 
 ```
+wasmlock --version | -V
 wasmlock validate [file]
 wasmlock check [--lockfile <path>] [--network <name>] [--rpc <url>] [--rules <path>] [--json]
                [--timeout <ms>]
@@ -34,6 +35,7 @@ All commands that read the ledger accept `--lockfile`, `--network`, `--rpc`, `--
 
 | Option | Commands | Meaning |
 | --- | --- | --- |
+| `--version`, `-V` | none: used alone | Print the version of `wasmlock` on one line and exit `0`. The version is the one in `package.json` when the package was built. |
 | `--lockfile <path>` | `check`, `diff`, `add`, `update` | The lockfile. `add` creates it when it does not exist. |
 | `--network <name>` | `check`, `diff`, `add`, `update` | Fail unless the lockfile is for this network. `add` needs it to create a lockfile. |
 | `--rpc <url>` | `check`, `diff`, `add`, `update` | The RPC endpoint. See "Endpoint" below. |
@@ -71,7 +73,8 @@ The variables the GitHub Action sets for its own scripts are listed in [action.m
 
 For `check`, when statuses are mixed, drift wins over pending, and pending wins over incomplete.
 `incomplete` is never `0`: a contract that could not be verified is not reported as clean.
-`wasmlock` with no command, `--help` or `-h` prints the help and exits `0`. An unknown command
+`wasmlock` with no command, `--help` or `-h` prints the help and exits `0`. `--version` or `-V`
+prints the version and exits `0`. An unknown command
 prints the help to stderr and exits `4`.
 
 ## `validate`
@@ -123,8 +126,9 @@ Exit codes: `0` nothing breaking (no changes, or only informational and non-brea
 least one breaking or potentially breaking change, `3` incomplete, `4` usage, lockfile or
 configuration error (including a `uses` name the pinned interface does not have). Incomplete
 means the diff could not be made: a read did not answer, the code entry is missing or archived,
-the Wasm does not parse or is above the 1 MiB cap, the spec does not decode, or the live code has
-no `contractspecv0`. It is never reported as "no changes".
+the code the provider returned does not hash to the requested hash (a code hash is the SHA-256 of
+the Wasm bytes, which are checked before they are parsed), the Wasm does not parse or is above the
+1 MiB cap, the spec does not decode, or the live code has no `contractspecv0`. It is never reported as "no changes".
 
 ### What the report does not say
 
@@ -171,7 +175,9 @@ did reference is reported through that function's change.
 writes one lockfile entry. Every field comes from a ledger read: `reach` (and, for an external
 reference, the owner's tag entry), `wasmHash`, `codeLedgerHint` and `instanceLedgerHint` (the
 `lastModifiedLedgerSeq` of the code and instance entries), `pinnedAt` (the latest ledger of the
-read), the interface digest and snapshot, `meta` and `imports`. Nothing is invented.
+read), the interface digest and snapshot, `meta` and `imports`. Nothing is invented. The Wasm
+bytes are hashed and compared with the code hash before they are parsed: bytes that do not hash to
+it are `incomplete`, and nothing is written.
 
 - `--lockfile` defaults to `wasmlock.json`. If the file does not exist it is created, and
   `--network mainnet|testnet` is then required. For an existing file `--network` must equal the
@@ -187,7 +193,8 @@ read), the interface digest and snapshot, `meta` and `imports`. Nothing is inven
 The lockfile is written atomically (a temporary file in the same directory, then a rename), in
 canonical form, and only after the whole entry was built and validated.
 
-Exit codes: `0` pinned, `3` the contract could not be read completely (nothing is written), `4`
+Exit codes: `0` pinned, `3` the contract could not be read completely, including a code entry whose
+bytes do not hash to its hash (nothing is written), `4`
 usage, lockfile or configuration error, or a Stellar Asset Contract, which has no Wasm to pin.
 
 ## `update`
@@ -197,7 +204,9 @@ named, whose `check` status is drift:
 
 1. It finds the transaction that upgraded the contract (see below).
 2. It reads and snapshots the new code and classifies the interface change against the pinned
-   snapshot, with the contract's `uses`, exactly as `diff` does.
+   snapshot, with the contract's `uses`, exactly as `diff` does. The bytes are hashed and compared
+   with the code hash before they are parsed; bytes that do not hash to it leave the contract not
+   updated, exit `3`.
 3. It rewrites the pin: `wasmHash`, `reach` (including the owner entry of an external reference),
    `codeLedgerHint`, `instanceLedgerHint`, `pinnedAt`, `interface`, `meta` and `imports`. `id`,
    `label`, `uses` and `pending` are never touched. A pin that stored the digest only stays

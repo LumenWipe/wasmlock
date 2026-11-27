@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { xdr } from "@stellar/stellar-sdk/base";
 import { codeKey, instanceKey } from "../src/ledger.ts";
@@ -10,14 +11,15 @@ import { snapshotFromWasm } from "../src/spec.ts";
  *
  *   bun scripts/make-fixture-lockfile.ts
  *
- * From the stripped Wasm files in test/fixtures/wasm it writes
+ * From the full Wasm files in test/fixtures/wasm (named by their sha256, which is the code hash) it writes
  * - test/fixtures/lockfile/diff-aquarius.json and diff-soroswap.json: a lockfile that pins each
  *   contract at the code hash before its upgrade, with the real snapshot, meta and imports read
- *   from the stripped file of that hash (no `uses`: undeclared);
+ *   from the file of that hash (no `uses`: undeclared);
  * - test/fixtures/rpc/diff-upgrades.json: SYNTHETIC replay data. The instance entries and the
  *   network answers are copied from the recorded mainnet fixture; the code entries of the two
- *   upgraded hashes are rebuilt to carry the stripped Wasm as their code bytes, which the recorded
- *   fixture elides.
+ *   upgraded hashes are rebuilt to carry the full, real Wasm as their code bytes, which the recorded
+ *   fixture elides. The tool checks that those bytes hash to the entry's hash, so they must be the
+ *   real code.
  */
 
 const ROOT = new URL("../test/fixtures/", import.meta.url);
@@ -56,7 +58,11 @@ interface Exchange {
   response: { jsonrpc: "2.0"; result: Record<string, unknown> };
 }
 
-const stripped = (hash: string): Uint8Array => readFileSync(new URL(`wasm/${hash}.stripped.wasm`, ROOT));
+function full(hash: string): Uint8Array {
+  const bytes = readFileSync(new URL(`wasm/${hash}.wasm`, ROOT));
+  if (createHash("sha256").update(bytes).digest("hex") !== hash) throw new Error(`wasm/${hash}.wasm does not hash to its name`);
+  return bytes;
+}
 
 const recorded = JSON.parse(readFileSync(new URL("rpc/mainnet.json", ROOT), "utf8")) as { exchanges: Exchange[] };
 const pool = new Map<string, Entry>();
@@ -80,7 +86,7 @@ function codeEntryWithBytes(hash: string, code: Uint8Array): string {
 const contracts: ContractEntry[] = [];
 const entries: Entry[] = [];
 for (const spec of CONTRACTS) {
-  const before = snapshotFromWasm(stripped(spec.before));
+  const before = snapshotFromWasm(full(spec.before));
   const entry: ContractEntry = {
     id: spec.id,
     label: spec.label,
@@ -104,7 +110,7 @@ for (const spec of CONTRACTS) {
 
   entries.push(recordedEntry(instanceKey(spec.id)));
   const live = recordedEntry(codeKey(spec.after));
-  entries.push({ ...live, xdr: codeEntryWithBytes(spec.after, stripped(spec.after)) });
+  entries.push({ ...live, xdr: codeEntryWithBytes(spec.after, full(spec.after)) });
 }
 
 const network = recorded.exchanges.find((exchange) => exchange.request.method === "getNetwork");
@@ -118,8 +124,8 @@ const fixture = {
   synthetic: true,
   note:
     "SYNTHETIC. Replay data for the diff of two real upgrades. The network answers and the instance entries are copied from " +
-    "mainnet.json; the code entries of the upgraded hashes carry the stripped Wasm (spec, meta and imports only) as their " +
-    "code, so the entry bytes are not the contracts' real code. See test/fixtures/README.md.",
+    "mainnet.json; the code entries of the upgraded hashes carry the full Wasm as their code, " +
+    "bytes that hash to the entry's code hash. See test/fixtures/README.md.",
   elided: [],
   exchanges: [
     network,

@@ -10,7 +10,7 @@ import { planUpdate, PROPOSAL_STATEMENT, type UpdateItem } from "../src/update.t
 import { entryFor, externalExecutable, syntheticContractId, syntheticHash } from "./support/builders.ts";
 import { FakeLedger } from "./support/fake.ts";
 import { failure } from "./support/failure.ts";
-import { AGGREGATOR_HASH, AQUARIUS_ROUTER, lockfileOf, pin, recordedLedger, ROUTER_HASH, SOROSWAP_AGGREGATOR, USDC_SAC } from "./support/fixtures.ts";
+import { AGGREGATOR_HASH, AQUARIUS_ROUTER, lockfileOf, pin, realWasm, recordedLedger, ROUTER_HASH, SOROSWAP_AGGREGATOR, USDC_SAC } from "./support/fixtures.ts";
 
 const named = (name: string): Lockfile => parseLockfile(readFileSync(new URL(`./fixtures/lockfile/${name}`, import.meta.url), "utf8"));
 const stripped = (hash: string): Uint8Array => new Uint8Array(readFileSync(new URL(`./fixtures/wasm/${hash}.stripped.wasm`, import.meta.url)));
@@ -209,8 +209,8 @@ describe("pins of other shapes", () => {
   test("a repointed external tag is re-pinned with the new owner entry, and has no event", async () => {
     const owner = syntheticContractId("owner");
     const consumer = syntheticContractId("consumer");
-    const newHash = syntheticHash("repointed");
-    const code = stripped(ROUTER_HASH);
+    const newHash = ROUTER_HASH;
+    const code = realWasm(ROUTER_HASH);
     const aquarius = entryOf(named("diff-aquarius.json"), AQUARIUS_ROUTER);
     const before = lockfileOf([
       {

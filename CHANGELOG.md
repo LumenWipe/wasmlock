@@ -8,11 +8,25 @@ All notable changes to this project are written here. The format follows
 
 ### Added
 
+- `wasmlock --version` and `-V` print the version of the package, which the build takes from
+  `package.json`, and exit `0`. The help lists it, and the bug report template asks for it.
 - Documentation for a first-time reader: a short README, one page per topic under `docs/`,
   `SECURITY.md`, `CONTRIBUTING.md` and `RELEASING.md`.
 - Issue templates, a pull request template and the release workflow.
 - Tests that keep the documentation true: the commands, the exit codes, the environment variables,
   the links, and the README quick start are checked against the code.
+
+### Security
+
+- `diff`, `diff --pending`, `update` and `add` now verify the Wasm bytes of a code entry against
+  the hash they were requested under (a code hash is the SHA-256 of the bytes) before parsing them.
+  Before, a provider that served other bytes under a pinned hash could make the interface diff, the
+  snapshot written by `add` and the report written by `update` describe code that is not the pinned
+  code. Such an answer now ends as `incomplete` (exit `3`), with the reason that the code the
+  provider returned does not hash to the requested hash, and nothing is written for the contract.
+  `check` does not read the bytes and is unchanged.
+- The offline test fixtures now carry the full, real Wasm of four contract versions
+  (`test/fixtures/wasm/<hash>.wasm`, about 154 KB) so the byte check runs on real code.
 
 ## [0.1.0] - unreleased
 

@@ -11,7 +11,7 @@ import { snapshotFromWasm } from "../src/spec.ts";
 import { planUpdate } from "../src/update.ts";
 import { formatUpdateJson, formatUpdateMarkdown, formatUpdateText } from "../src/update-report.ts";
 import { clip } from "../src/untrusted.ts";
-import { entryFor, externalExecutable, stored, syntheticContractId, syntheticHash, u64Val, variantKey, wasmExecutable } from "./support/builders.ts";
+import { entryFor, externalExecutable, hashOfCode, stored, syntheticContractId, syntheticHash, u64Val, variantKey, wasmExecutable } from "./support/builders.ts";
 import { FakeLedger } from "./support/fake.ts";
 import { lockfileOf, pin } from "./support/fixtures.ts";
 import { CORPUS, LONG_BACKTICKS, LONG_TEXT, markdownViolations, TERMINAL_FORBIDDEN } from "./support/hostile.ts";
@@ -23,7 +23,6 @@ const cp = (...points: readonly number[]): string => String.fromCodePoint(...poi
 const ESC = cp(0x1b);
 const ID = syntheticContractId("hostile contract");
 const PINNED = syntheticHash("hostile pinned");
-const LIVE = syntheticHash("hostile live");
 const LABEL = `@everyone [x](https://example.invalid/p) \`a\` | ${ESC}[2J ${cp(0x202e)}rtl`;
 const RPC_MESSAGE = `@everyone <img src=x> \`\`\` ${ESC}[2J ${cp(0x202e)}`;
 
@@ -55,9 +54,10 @@ const SOURCE = keypairOf("hostile admin");
 const TX = buildTx({ source: SOURCE, contractId: ID, functionName: "@everyone" });
 
 function ledgerOf(live: Uint8Array, options: ConstructorParameters<typeof FakeLedger>[1] = {}): FakeLedger {
-  const event = upgradeEventOf({ contractId: ID, ledger: 950_000, from: PINNED, to: LIVE, txHash: TX.hash });
+  const liveHash = hashOfCode(live);
+  const event = upgradeEventOf({ contractId: ID, ledger: 950_000, from: PINNED, to: liveHash, txHash: TX.hash });
   return new FakeLedger(
-    [entryFor.instance(ID, wasmExecutable(LIVE), 111, 5_000_000), entryFor.codeWithBytes(LIVE, live, 90), accountEntryOf(SOURCE, [1, 0, 0, 0], [], 5)],
+    [entryFor.instance(ID, wasmExecutable(liveHash), 111, 5_000_000), entryFor.codeWithBytes(liveHash, live, 90), accountEntryOf(SOURCE, [1, 0, 0, 0], [], 5)],
     {
       latestLedger: 1_000_000,
       oldestLedger: 900_000,
@@ -293,8 +293,8 @@ describe("hostile pending values", () => {
   });
 
   test("diff --pending over a hostile candidate is inert in text and markdown", async () => {
-    const candidate = syntheticHash("hostile candidate");
     const candidateWasm = withMeta(VALUES);
+    const candidate = hashOfCode(candidateWasm);
     const candidateStorage = [...storage(), stored(variantKey("Next"), xdr.ScVal.scvBytes(Buffer.from(candidate, "hex")))];
     const pendingRules = parseRules(
       JSON.stringify({

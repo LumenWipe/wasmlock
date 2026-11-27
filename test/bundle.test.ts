@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bareSpecifiers, scanSpecifiers } from "../scripts/bundle-scan.ts";
@@ -300,4 +300,29 @@ describe("the published types", () => {
     }
     expect(seen.size).toBeGreaterThan(10);
   });
+});
+
+describe("the version of the bundle", () => {
+  const version = (JSON.parse(text(join(ROOT, "package.json"))) as { version: string }).version;
+
+  test("the built bundle reports the version it was built from, not one it reads when it runs", () => {
+    const dir = mkdtempSync(join(tmpdir(), "wasmlock-version-"));
+    buildInto(dir);
+    const run = (): string => execFileSync("node", [join(dir, "dist", "cli.js"), "--version"], { encoding: "utf8" });
+    expect(run()).toBe(`${version}\n`);
+    // Changing the package.json next to the bundle changes nothing: the version is inlined.
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "wasmlock", version: "9.9.9" }));
+    expect(run()).toBe(`${version}\n`);
+    expect(text(join(dir, "dist", "cli.js"))).toContain(JSON.stringify(version));
+    expect(execFileSync("node", [join(dir, "dist", "cli.js"), "-V"], { encoding: "utf8" })).toBe(`${version}\n`);
+  }, 120_000);
+
+  test("the version is read from the package.json next to the sources at build time: another version builds another bundle", () => {
+    const dir = mkdtempSync(join(tmpdir(), "wasmlock-version-src-"));
+    cpSync(join(ROOT, "src"), join(dir, "src"), { recursive: true });
+    symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"), "dir");
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "wasmlock", version: "7.7.7" }));
+    execFileSync(process.execPath, ["build", join(dir, "src", "cli.ts"), "--target", "node", "--format", "esm", "--outfile", join(dir, "cli.js")], { cwd: dir, stdio: "pipe" });
+    expect(execFileSync("node", [join(dir, "cli.js"), "--version"], { encoding: "utf8" })).toBe("7.7.7\n");
+  }, 120_000);
 });

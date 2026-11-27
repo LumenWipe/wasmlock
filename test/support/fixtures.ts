@@ -11,6 +11,11 @@ export const ROUTER_HASH = "2f8e7d7f237eca17e188c4e5d08b73b0065584b3d39f9e1d8019
 export const ROUTER_HASH_BEFORE = "c99539b023df4a28d7857d33ca4c915c2e20fec04f12b125132b84fbdf94dad3";
 export const AGGREGATOR_HASH = "72138d720c2d89831906a5f6e88dcf832abda02125fa32e9f0ebf1714041901f";
 
+/** The full, real Wasm of one of the four committed contract versions: its SHA-256 is `hash`. */
+export function realWasm(hash: string): Uint8Array {
+  return new Uint8Array(readFileSync(new URL(`../fixtures/wasm/${hash}.wasm`, import.meta.url)));
+}
+
 export const FIXTURE_DIR = new URL("../fixtures/rpc/", import.meta.url);
 
 interface FixtureFile {

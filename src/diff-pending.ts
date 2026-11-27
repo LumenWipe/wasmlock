@@ -2,7 +2,7 @@ import { evaluateLockfile, type ContractResult } from "./check.ts";
 import { ConfigError } from "./config.ts";
 import { classifyChange, completeReport, incompleteReport, PINNED_SIDE_UNAVAILABLE, usesInfo, type Base, type DiffReport } from "./diff.ts";
 import { assertUsesKnown } from "./interface-diff.ts";
-import { codeKey, DecodeError, decodeCodeEntryWithBytes } from "./ledger.ts";
+import { codeKey, DecodeError, decodeVerifiedCode } from "./ledger.ts";
 import type { Lockfile } from "./lockfile.ts";
 import type { RuleOutcome } from "./pending.ts";
 import type { RpcTransport } from "./rpc.ts";
@@ -115,9 +115,7 @@ export async function diffPending(
   if (!code.ok) return done(incompleteReport(base, [code.reason]));
   let next: WasmInterface;
   try {
-    const decoded = decodeCodeEntryWithBytes(code.entry.xdr);
-    if (decoded.hash !== candidate) throw new DecodeError("the code entry holds another hash than its key");
-    next = snapshotFromWasm(decoded.code);
+    next = snapshotFromWasm(decodeVerifiedCode(code.entry.xdr, candidate));
   } catch (error) {
     if (error instanceof DecodeError || error instanceof WasmError || error instanceof SpecError) {
       return done(incompleteReport(base, [compose(msg`the candidate code cannot be read: ${untrusted(error.message)}`)]));

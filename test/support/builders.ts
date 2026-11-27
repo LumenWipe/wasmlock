@@ -7,6 +7,11 @@ import type { RawLedgerEntry } from "../../src/rpc.ts";
 
 const sha256Hex = (text: string): string => createHash("sha256").update(text).digest("hex");
 
+/** The code hash of some Wasm bytes: their SHA-256, which is what the ledger names a code entry by. */
+export function hashOfCode(code: Uint8Array): string {
+  return createHash("sha256").update(code).digest("hex");
+}
+
 /** A well-formed contract id derived from a label, so synthetic ids are recognizable and stable. */
 export function syntheticContractId(label: string): string {
   return StrKey.encodeContract(createHash("sha256").update(`wasmlock synthetic ${label}`).digest());

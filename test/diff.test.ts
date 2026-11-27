@@ -8,7 +8,7 @@ import { parseLockfile, type ContractEntry, type Lockfile } from "../src/lockfil
 import { MAX_WASM_BYTES } from "../src/wasm.ts";
 import { snapshotFromWasm } from "../src/spec.ts";
 import { RpcError, type RawLedgerEntry } from "../src/rpc.ts";
-import { entryFor, stellarAssetExecutable, syntheticContractId, syntheticHash, wasmExecutable } from "./support/builders.ts";
+import { entryFor, hashOfCode, stellarAssetExecutable, syntheticContractId, syntheticHash, wasmExecutable } from "./support/builders.ts";
 import { FakeLedger } from "./support/fake.ts";
 import { AQUARIUS_ROUTER, entriesOf, lockfileOf, pin, SOROSWAP_AGGREGATOR } from "./support/fixtures.ts";
 import { customSection, fnEntry, importSection, metaBytes, metaEntry, module, specBytes, structEntry, u32, udt } from "./support/wasm.ts";
@@ -178,14 +178,17 @@ describe("synthetic contracts", () => {
     const live = snapshotFromWasm(wasm);
     return lockfileOf([pin(id, hash, { interface: { digest: live.digest, snapshot: live.snapshot }, meta: live.meta, imports: live.imports, ...extra })]);
   }
+  /** The live contract runs `code`, whose hash is its SHA-256 (the tool checks it); `hash` only names a missing entry. */
   function ledger(hash: string, code: Uint8Array | null, extra: readonly RawLedgerEntry[] = []): FakeLedger {
-    return new FakeLedger([entryFor.instance(id, wasmExecutable(hash)), ...(code === null ? [] : [entryFor.codeWithBytes(hash, code)]), ...extra]);
+    const live = code === null ? hash : hashOfCode(code);
+    return new FakeLedger([entryFor.instance(id, wasmExecutable(live)), ...(code === null ? [] : [entryFor.codeWithBytes(live, code)]), ...extra]);
   }
   const OLD = syntheticHash("old");
   const NEW = syntheticHash("new");
+  const SAME = hashOfCode(wasmV1);
 
   test("identical code on both sides: nothing changed and nothing breaking", async () => {
-    const report = await diffContract(pinned(wasmV1, OLD), id, ledger(OLD, wasmV1));
+    const report = await diffContract(pinned(wasmV1, SAME), id, ledger(SAME, wasmV1));
     expect(report.status).toBe("unchanged");
     expect(report.changes).toEqual([]);
     expect(report.exitCode).toBe(0);
@@ -199,8 +202,8 @@ describe("synthetic contracts", () => {
     expect(report.notes.join(" ")).toContain("code itself can still differ");
   });
   test("unchanged hash needs no snapshot: a digest-only pin whose code did not move is exit 0", async () => {
-    const lockfile = lockfileOf([pin(id, OLD)]);
-    const report = await diffContract(lockfile, id, ledger(OLD, wasmV1));
+    const lockfile = lockfileOf([pin(id, SAME)]);
+    const report = await diffContract(lockfile, id, ledger(SAME, wasmV1));
     expect(report.status).toBe("unchanged");
     expect(report.exitCode).toBe(0);
   });
@@ -234,7 +237,7 @@ describe("synthetic contracts", () => {
   });
   test("a code entry that is missing, archived or unreadable is incomplete", async () => {
     expect((await diffContract(pinned(wasmV1, OLD), id, ledger(NEW, null))).reasons.join(" ")).toContain("does not exist on the ledger");
-    const archived = new FakeLedger([entryFor.instance(id, wasmExecutable(NEW)), entryFor.codeWithBytes(NEW, wasmV1, 90, 10)], { latestLedger: 1_000 });
+    const archived = new FakeLedger([entryFor.instance(id, wasmExecutable(SAME)), entryFor.codeWithBytes(SAME, wasmV1, 90, 10)], { latestLedger: 1_000 });
     expect((await diffContract(pinned(wasmV1, OLD), id, archived)).reasons.join(" ")).toContain("archived");
     const failing = new FakeLedger([], { failEntriesCall: new Map([[0, new RpcError("timeout", "slow")]]) });
     const report = await diffContract(pinned(wasmV1, OLD), id, failing);

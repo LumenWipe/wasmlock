@@ -1,5 +1,5 @@
 import type { ContractResult, EntryReader } from "./check.ts";
-import { codeKey, DecodeError, decodeCodeEntryWithBytes } from "./ledger.ts";
+import { codeKey, DecodeError, decodeVerifiedCode } from "./ledger.ts";
 import type { ContractEntry, Reach } from "./lockfile.ts";
 import { snapshotFromWasm, SpecError, type WasmInterface } from "./spec.ts";
 import { WasmError } from "./wasm.ts";
@@ -38,9 +38,7 @@ export function readLiveCode(result: ContractResult, ledger: number | null, read
 
   let wasm: WasmInterface;
   try {
-    const decoded = decodeCodeEntryWithBytes(code.entry.xdr);
-    if (decoded.hash !== hash) throw new DecodeError("the code entry holds another hash than its key");
-    wasm = snapshotFromWasm(decoded.code);
+    wasm = snapshotFromWasm(decodeVerifiedCode(code.entry.xdr, hash));
   } catch (error) {
     if (error instanceof DecodeError || error instanceof WasmError || error instanceof SpecError) {
       return incomplete(compose(msg`the live code cannot be read: ${untrusted(error.message)}`));

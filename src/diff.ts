@@ -10,7 +10,7 @@ import {
   type Classification,
   type UnreferencedRemoval,
 } from "./interface-diff.ts";
-import { codeKey, DecodeError, decodeCodeEntryWithBytes } from "./ledger.ts";
+import { codeKey, DecodeError, decodeVerifiedCode } from "./ledger.ts";
 import type { ContractEntry, Lockfile } from "./lockfile.ts";
 import type { Network } from "./network.ts";
 import type { RpcTransport } from "./rpc.ts";
@@ -215,9 +215,7 @@ export async function diffContract(
   if (!code.ok) return incompleteReport(base, [code.reason]);
   let live: WasmInterface;
   try {
-    const decoded = decodeCodeEntryWithBytes(code.entry.xdr);
-    if (decoded.hash !== liveHash) throw new DecodeError("the code entry holds another hash than its key");
-    live = snapshotFromWasm(decoded.code);
+    live = snapshotFromWasm(decodeVerifiedCode(code.entry.xdr, liveHash));
   } catch (error) {
     if (error instanceof DecodeError || error instanceof WasmError || error instanceof SpecError) {
       return incompleteReport(base, [compose(msg`the live code cannot be read: ${untrusted(error.message)}`)]);
