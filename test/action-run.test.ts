@@ -185,10 +185,12 @@ describe("errors", () => {
     }
   }, 60_000);
 
-  test("an exit code outside 0 to 4 fails", async () => {
+  test("an exit code outside 0 to 4 fails, even with a report that reads clean", async () => {
     const fake = fakePackage(FAKE_CLI);
     scratch.push(fake);
-    const result = await glue({ WASMLOCK_ACTION_PACKAGE_DIR: fake, FAKE_CLI_EXIT: "9" });
+    const file = join(dir(), "report.json");
+    writeFileSync(file, JSON.stringify(hostileReport(2, ["clean"])));
+    const result = await glue({ WASMLOCK_ACTION_PACKAGE_DIR: fake, FAKE_CLI_OUTPUT: file, FAKE_CLI_EXIT: "9" });
     try {
       expect(result.code).toBe(1);
       expect(parseOutputs(result.outputs)).toMatchObject({ status: "error", "exit-code": "9" });
