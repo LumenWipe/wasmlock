@@ -29,7 +29,7 @@ inputs:
   version:
     description: The exact npm version of wasmlock to install and run. Never a range or a tag.
     required: false
-    default: 0.0.0
+    default: 0.1.0
   package:
     description: Advanced. A full npm install spec, such as the path of a tarball, that replaces version. The self test of this repository uses it.
     required: false

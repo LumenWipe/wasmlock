@@ -6,32 +6,9 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
-### Added
+## [0.1.0] - 2026-11-27
 
-- `wasmlock --version` and `-V` print the version of the package, which the build takes from
-  `package.json`, and exit `0`. The help lists it, and the bug report template asks for it.
-- Documentation for a first-time reader: a short README, one page per topic under `docs/`,
-  `SECURITY.md`, `CONTRIBUTING.md` and `RELEASING.md`.
-- Issue templates, a pull request template and the release workflow.
-- Tests that keep the documentation true: the commands, the exit codes, the environment variables,
-  the links, and the README quick start are checked against the code.
-
-### Security
-
-- `diff`, `diff --pending`, `update` and `add` now verify the Wasm bytes of a code entry against
-  the hash they were requested under (a code hash is the SHA-256 of the bytes) before parsing them.
-  Before, a provider that served other bytes under a pinned hash could make the interface diff, the
-  snapshot written by `add` and the report written by `update` describe code that is not the pinned
-  code. Such an answer now ends as `incomplete` (exit `3`), with the reason that the code the
-  provider returned does not hash to the requested hash, and nothing is written for the contract.
-  `check` does not read the bytes and is unchanged.
-- The offline test fixtures now carry the full, real Wasm of four contract versions
-  (`test/fixtures/wasm/<hash>.wasm`, about 154 KB) so the byte check runs on real code.
-
-## [0.1.0] - unreleased
-
-The first release. It has not been published: the package is not on npm and the repository has no
-tag. The date above is replaced with the release date in the release pull request.
+The first release.
 
 ### Added
 
@@ -50,6 +27,26 @@ tag. The date above is replaced with the release date in the release pull reques
 - A GitHub Action with two modes: `check` and `propose`.
 - A package with no runtime dependencies: one bundle with the Stellar SDK inlined, a notices file
   for the inlined packages, and a reproducible build.
+- `wasmlock --version` and `-V` print the version of the package, which the build takes from
+  `package.json`.
+- Documentation for a first-time reader: a short README, one page per topic under `docs/`,
+  `SECURITY.md`, `CONTRIBUTING.md` and `RELEASING.md`, issue and pull request templates, and the
+  release workflow.
+- Tests that keep the documentation true: the commands, the exit codes, the environment variables,
+  the links, and the README quick start are checked against the code.
+
+### Security
+
+- Contract-controlled text (meta values, names in the spec, host import names, decoded rule values,
+  RPC error text) is shown only as inert code in markdown and as escaped printable text in a
+  terminal. `--json` carries the raw data.
+- `diff`, `diff --pending`, `update` and `add` verify the Wasm bytes of a code entry against the
+  hash they were requested under (a code hash is the SHA-256 of the bytes) before parsing them. A
+  provider that serves other bytes under a pinned hash ends as `incomplete` (exit `3`) and nothing
+  is written for the contract. `check` does not read the bytes.
+- The Action never runs git, uses the REST API only, keeps the token out of every log and of the
+  CLI's environment, and prints text a contract controls only inside a `::stop-commands::` block.
+- The package has no runtime dependencies. Installing it adds exactly one package.
 
 ### Known limits
 
@@ -58,9 +55,11 @@ tag. The date above is replaced with the release date in the release pull reques
 - The location of an upgrade depends on events that a public RPC keeps for about seven days.
 - Signers and thresholds in an `update` report are read when the tool runs.
 - Pending-upgrade rules read instance storage only.
-- The Action's `propose` mode has been tested against a fake of the GitHub API only, and has never
-  run against the real one.
+- The Action's `propose` mode was tested against a fake of the GitHub API. Its REST client was also
+  run against the real API for reads and for creating, updating and deleting a branch; creating a
+  pull request, labels, comments and issues were not exercised against the real API.
 - The release workflow has not run against the real npm registry. The first release is its first
   run.
 
 [Unreleased]: https://github.com/LumenWipe/wasmlock/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/LumenWipe/wasmlock/releases/tag/v0.1.0
