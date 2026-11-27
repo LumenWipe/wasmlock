@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findViolations } from "../scripts/guard-names.ts";
+import { findViolations, trackedTextFiles } from "../scripts/guard-names.ts";
 
 const org = ["Lumen", "Wipe"].join("");
 const dash = String.fromCharCode(0x2014);
@@ -13,6 +13,19 @@ describe("guard", () => {
       { file: "src/a.ts", line: 1, label: "organization name" },
     ]);
     expect(findViolations(files({ "a.md": `x\n${org.toLowerCase()}.com\n` }))[0]?.line).toBe(2);
+  });
+
+  test("allows the uses reference to the action and nothing else of the organization", () => {
+    expect(findViolations(files({ "examples/check.yml": `      - uses: ${org}/wasmlock@${"0".repeat(40)} # v1.0.0\n` }))).toEqual([]);
+    expect(findViolations(files({ "examples/check.yml": `      - uses: ${org}/other@${"0".repeat(40)}\n` }))).toHaveLength(1);
+  });
+
+  test("scans the action, its glue and the examples", () => {
+    const scanned = [...trackedTextFiles().keys()];
+    expect(scanned).toContain("action.yml");
+    expect(scanned.some((file) => file.startsWith("action/"))).toBe(true);
+    expect(scanned.some((file) => file.startsWith("examples/"))).toBe(true);
+    expect(scanned).toContain(".github/zizmor.yml");
   });
 
   test("flags em dashes and attribution", () => {

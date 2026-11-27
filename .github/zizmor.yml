@@ -1,0 +1,13 @@
+rules:
+  adhoc-packages:
+    ignore:
+      # The action installs wasmlock from npm by design, at an exact version given by the caller,
+      # with install scripts off. Its transitive dependencies are resolved by npm at install time;
+      # the README says so. There is no lockfile to install from in the caller's repository.
+      - action.yml
+  self-repository:
+    ignore:
+      # The self test runs the action of this very checkout with `uses: ./`. actionlint 1.7.12 does
+      # not know the `$/` spelling that zizmor suggests, and nothing here has verified that a runner
+      # accepts it; `./` is the spelling every runner accepts.
+      - ci.yml

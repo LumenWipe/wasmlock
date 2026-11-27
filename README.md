@@ -13,7 +13,8 @@ Status: early development. This release contains the lockfile format, its valida
 the pinned interface with the interface of the code the contract runs now, `wasmlock add`, which
 pins a live contract, `wasmlock update`, which re-pins the contracts that drifted and writes a
 report for the pull request, and pending-upgrade rules, which warn when a contract has announced an
-upgrade it has not applied yet (`check` exit `2`, `diff --pending`).
+upgrade it has not applied yet (`check` exit `2`, `diff --pending`), and a GitHub Action that runs
+`check` in a workflow (see "Action").
 
 ## Lockfile
 
@@ -486,3 +487,108 @@ Requires bun for development; the published package runs on Node 22 or newer.
 ## License
 
 MIT
+
+## Action
+
+The repository is also a GitHub Action (`action.yml` at the root). This version runs
+`wasmlock check` and reports: it installs the tool, checks the lockfile against the live ledger,
+sets outputs, writes a job summary and annotations, and fails the job by a policy you choose. It
+does not change files, open pull requests or issues, and it never signs or submits anything.
+
+See [examples/check.yml](examples/check.yml) for a pull request gate with a daily run. Pin the
+action to a full commit SHA, as the example does, as you should any action: a tag can be moved, a
+commit cannot. Give the workflow `permissions: contents: read` and check out with
+`persist-credentials: false`; this action needs nothing more.
+
+```yaml
+- uses: LumenWipe/wasmlock@<full commit SHA> # <release version>
+  with:
+    fail-on: drift
+```
+
+### Inputs
+
+All inputs are optional.
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `lockfile` | `wasmlock.json` | Path of the lockfile, relative to `working-directory`. |
+| `rules` | empty | Path of a pending-upgrade rules file. Empty means the tool's own lookup applies. |
+| `rpc` | empty | URL of the RPC endpoint. Empty means the tool's public default for the network of the lockfile. |
+| `rpc-headers` | empty | A JSON object of header names and values, for a provider that needs an API key. Treat it as a secret. |
+| `fail-on` | `drift` | Comma separated statuses that fail the job: any of `drift`, `pending`, `incomplete`. Empty fails on none. |
+| `version` | the version of this release | The exact npm version of `wasmlock` to run: `1.2.3`, never a range or a tag. |
+| `package` | empty | Advanced. A full npm install spec, such as the path of a tarball, that replaces `version`. The self test of this repository uses it. |
+| `working-directory` | `.` | Directory the check runs in. |
+
+### Outputs
+
+| Output | Meaning |
+| --- | --- |
+| `status` | The worst status: drift over pending over incomplete over clean. `error` when the check did not run to completion. |
+| `exit-code` | The exit code of the CLI. `4` when an input was refused before the CLI ran. |
+| `drift` | Number of contracts with drift. |
+| `pending` | Number of contracts with a pending upgrade. |
+| `incomplete` | Number of contracts that could not be verified. |
+| `clean` | Number of clean contracts. |
+| `report` | Path of the JSON report of the CLI, in the runner temp directory. Empty when there is none. It holds the exact strings, so a program that renders it must neutralize them. |
+
+### Exit policy
+
+The step fails when the CLI exits `4` (usage, lockfile or configuration error), whatever `fail-on`
+says; when the output of the CLI cannot be parsed, or is larger than 8 MiB; or when a status named
+in `fail-on` is present in at least one contract. Otherwise it passes.
+
+| Status of a contract | Fails the job when `fail-on` contains | Annotation |
+| --- | --- | --- |
+| `drift` | `drift` (the default) | error if it fails the job, otherwise warning |
+| `pending` | `pending` | error if it fails the job, otherwise warning |
+| `incomplete` | `incomplete` | error if it fails the job, otherwise warning |
+| `clean` | never | none |
+
+`incomplete` never reads as clean. Under the default `fail-on` it does not fail the job, but it is
+in the summary, in the `incomplete` output and in a warning annotation, so a skipped check is
+visible. Add `incomplete` to `fail-on` to make it fail. GitHub shows at most 10 annotations of
+each level per step, so the tenth says how many more there are; the summary lists the first 200
+contracts that are not clean and says how many it left out.
+
+### Security notes
+
+- No input reaches a shell. Every input is passed to a script through the environment, none through
+  a `${{ }}` expression inside a script, and the CLI is started without a shell with the values as
+  plain arguments written `--lockfile=<value>`, so a value cannot become another option. A value
+  with a control character is refused. `version` must be an exact version, and `package` may not
+  start with a dash.
+- Text that a contract or an RPC provider controls can reach the log. The runner treats a line that
+  starts with `::` as a workflow command, so everything the CLI prints is written between
+  `::stop-commands::<random token>` and the token that resumes commands, with a fresh token for
+  every run. Annotations are built only from words of the tool, contract ids that are valid
+  addresses, statuses, hashes and counts, and are escaped as the runner requires. A label, a reason
+  or a decoded value never enters one.
+- The job summary writes every string that is not an id, a hash, a status or a number through the
+  same code that renders reports (see "Untrusted text"), so it appears only inside a code span. The
+  text report in the log is the CLI's report with control and bidirectional characters written as
+  visible escapes.
+- Outputs are written with the `GITHUB_OUTPUT` file protocol: single-line values only (counts, a
+  status, a path).
+- `rpc-headers` is a secret. Pass it from a secret store, never as a literal in a workflow. It is
+  masked in the log before any other step runs, each value inside the JSON object as well as the
+  whole text. It reaches only the process of the CLI, through `WASMLOCK_RPC_HEADERS`; it is never
+  put on a command line, printed, or written to a file.
+- The tool is installed from npm at run time into the runner temp directory, at the exact version
+  you give, with `npm install --ignore-scripts`. npm resolves the transitive dependencies of the
+  package at install time and this action does not lock them: a run installs the versions npm
+  resolves that day. The installed package is the one that renders the text, so the glue and the
+  CLI neutralize with the same code.
+- Limits: at most 8 MiB is read from the CLI (more is cut and fails the step), 200 contracts are
+  listed in the summary, each line of the summary is at most 2 KiB and the summary is kept under
+  512 KiB.
+
+### What was tested
+
+The glue (`action/`) is tested against the built CLI and the offline replay server, and against a
+stand-in CLI for output that a real one does not produce. `action.yml` is parsed by a test that
+checks that no script holds an expression, that every `uses` is pinned to a full SHA with a version
+comment, and that the inputs, outputs and the default of `version` match this file and
+`package.json`. A job of the CI of this repository runs the action itself (`uses: ./`) on an Ubuntu
+runner against the replay server. Only that platform is exercised.

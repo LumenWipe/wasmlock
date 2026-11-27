@@ -1,0 +1,117 @@
+name: wasmlock
+description: Check the pinned third-party Soroban contracts of a repository against the live ledger and report drift, pending upgrades and checks that could not be completed.
+author: wasmlock
+branding:
+  icon: lock
+  color: blue
+
+inputs:
+  lockfile:
+    description: Path of the lockfile, relative to the working directory.
+    required: false
+    default: wasmlock.json
+  rules:
+    description: Path of a pending-upgrade rules file. Empty means the tool's own lookup applies.
+    required: false
+    default: ""
+  rpc:
+    description: URL of the Stellar RPC endpoint. Empty means the tool's public default for the network of the lockfile.
+    required: false
+    default: ""
+  rpc-headers:
+    description: A JSON object of HTTP header names and values, for a provider that needs an API key. Pass it from a secret; it is masked in the logs and never written to a file.
+    required: false
+    default: ""
+  fail-on:
+    description: Comma separated statuses that fail the job, a subset of drift, pending and incomplete. Empty fails on none of them. A usage, lockfile or configuration error always fails.
+    required: false
+    default: drift
+  version:
+    description: The exact npm version of wasmlock to install and run. Never a range or a tag.
+    required: false
+    default: 0.0.0
+  package:
+    description: Advanced. A full npm install spec, such as the path of a tarball, that replaces version. The self test of this repository uses it.
+    required: false
+    default: ""
+  working-directory:
+    description: Directory the check runs in.
+    required: false
+    default: "."
+
+outputs:
+  status:
+    description: The worst status, in the order drift, pending, incomplete, clean. It is error when the check did not run to completion.
+    value: ${{ steps.run.outputs.status }}
+  exit-code:
+    description: The exit code of the CLI. It is 4 when an input was refused before the CLI ran.
+    value: ${{ steps.run.outputs.exit-code }}
+  drift:
+    description: Number of contracts with drift.
+    value: ${{ steps.run.outputs.drift }}
+  pending:
+    description: Number of contracts with a pending upgrade.
+    value: ${{ steps.run.outputs.pending }}
+  incomplete:
+    description: Number of contracts that could not be verified.
+    value: ${{ steps.run.outputs.incomplete }}
+  clean:
+    description: Number of clean contracts.
+    value: ${{ steps.run.outputs.clean }}
+  report:
+    description: Path of the JSON report of the CLI, written to the runner temp directory. Empty when there is none.
+    value: ${{ steps.run.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 22
+        package-manager-cache: false
+
+    - name: Mask the RPC headers
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        WASMLOCK_RPC_HEADERS: ${{ inputs.rpc-headers }}
+      run: node "$ACTION_PATH/action/mask.ts"
+
+    - name: Install wasmlock
+      id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_PACKAGE: ${{ inputs.package }}
+      run: |
+        set -euo pipefail
+        spec="$INPUT_PACKAGE"
+        if [ -z "$spec" ]; then
+          if ! [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=wasmlock::the version input must be an exact version such as 1.2.3"
+            exit 1
+          fi
+          spec="wasmlock@$INPUT_VERSION"
+        fi
+        if [[ "$spec" == -* ]]; then
+          echo "::error title=wasmlock::the package input must not start with a dash"
+          exit 1
+        fi
+        dir="$(mktemp -d "$RUNNER_TEMP/wasmlock-action.XXXXXX")"
+        npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund "$spec"
+        echo "dir=$dir/node_modules/wasmlock" >> "$GITHUB_OUTPUT"
+
+    - name: Check the lockfile against the ledger
+      id: run
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        WASMLOCK_ACTION_PACKAGE_DIR: ${{ steps.install.outputs.dir }}
+        WASMLOCK_ACTION_LOCKFILE: ${{ inputs.lockfile }}
+        WASMLOCK_ACTION_RULES: ${{ inputs.rules }}
+        WASMLOCK_ACTION_RPC: ${{ inputs.rpc }}
+        WASMLOCK_ACTION_FAIL_ON: ${{ inputs.fail-on }}
+        WASMLOCK_ACTION_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        WASMLOCK_RPC_HEADERS: ${{ inputs.rpc-headers }}
+      run: node "$ACTION_PATH/action/main.ts"
