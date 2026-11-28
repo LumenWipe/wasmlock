@@ -8,6 +8,9 @@ import { forTerminal, textForTerminal } from "./untrusted.ts";
  * written through `forTerminal` or `textForTerminal`, never as it is: see `src/untrusted.ts`.
  */
 
+/** Fixed words: what an archived read means. */
+const ARCHIVED_NOTE = "an entry was archived when read; archived code cannot run or change until its entries are restored";
+
 const STATUS_ORDER: readonly Status[] = ["drift", "pending", "incomplete", "clean"];
 
 function describeReach(reach: ReachState): string {
@@ -71,6 +74,7 @@ export function formatReport(report: CheckReport): string {
       lines.push(`${status}  ${contract.id}${contract.label === null ? "" : ` (${forTerminal(contract.label)})`}`);
       for (const change of contract.changes) lines.push(`  ${change.field}: ${forTerminal(change.old)} -> ${forTerminal(change.new)}`);
       for (const reason of contract.reasons) lines.push(`  ${textForTerminal(reason)}`);
+      if (contract.archived) lines.push(`  archived: ${ARCHIVED_NOTE}`);
       for (const line of pendingLines(contract)) lines.push(line);
       if (status === "drift" && contract.live !== null && contract.live.wasmHash === null) {
         lines.push(`  now ${describeReach(contract.live.reach)}, code hash not known`);

@@ -6,6 +6,21 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `add`, `check`, `diff` and `update` read an entry that the RPC returns as archived (its
+  `liveUntilLedgerSeq` is `0`) instead of refusing it with exit `3`. The error text no longer says
+  `expired at ledger 0`. An entry the RPC does not return is still incomplete.
+
+### Added
+
+- `check` reports `archived: true` for a contract read from archived entries, in the text report,
+  the JSON report and the job summary of the Action, without changing its status or the exit code.
+  The Action has a new `archived` output with their number.
+- The lockfile entry has an optional `archivedWhenPinned: true`, set by `add` and `update` when
+  the pin was read from archived entries. The lockfile version stays 1 and a file without the field
+  is valid.
+
 ## [0.1.0] - 2026-11-28
 
 The first release.

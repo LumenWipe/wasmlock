@@ -43,6 +43,12 @@ Per contract the lockfile records:
 - `uses`: optional, the functions you call. Leaving it out means undeclared, not "none": every
   function then counts as used when a diff is classified. An empty list is kept and differs from
   an absent one.
+- `archivedWhenPinned`: optional, and only ever `true`. Present when the instance, the code entry
+  or an owner's tag entry was archived when the pin was read; absent for a contract that was live.
+  `false` is not valid, so a contract has one canonical form. It is informational: `check` compares
+  hashes and never uses it to decide a status. A file written before the field existed stays
+  valid, version 1 is unchanged, and `update` sets or drops the field to match the read it makes.
+  See [security-model.md](security-model.md#archived-entries).
 - `pending`: optional, the names of the pending-upgrade rules that apply to the contract (see
   [rules.md](rules.md)); each name must be a built-in preset or a rule in the rules file. The
   lockfile holds names only: never a file path or an endpoint, so a pull request that edits it

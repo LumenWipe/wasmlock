@@ -12,6 +12,7 @@ import {
   loadRenderers,
   MAX_CLI_BYTES,
   outputsText,
+  countArchived,
   parseFailOn,
   parseReport,
   runCommand,
@@ -82,7 +83,7 @@ const out = (text: string): void => {
  */
 export async function runAction(env: Env): Promise<number> {
   const files = { output: env["GITHUB_OUTPUT"], summary: env["GITHUB_STEP_SUMMARY"], temp: env["RUNNER_TEMP"] ?? tmpdir() };
-  let outputs: Outputs = { status: "error", "exit-code": "4", drift: "0", pending: "0", incomplete: "0", clean: "0", report: "" };
+  let outputs: Outputs = { status: "error", "exit-code": "4", drift: "0", pending: "0", incomplete: "0", clean: "0", archived: "0", report: "" };
   let summary = "";
   let code = 1;
   let render: Renderers | null = null;
@@ -135,6 +136,7 @@ export async function runAction(env: Env): Promise<number> {
         pending: String(counts.pending),
         incomplete: String(counts.incomplete),
         clean: String(counts.clean),
+        archived: String(countArchived(report)),
         report: reportPath,
       };
       out(stopBlock(textReport(report, render)));

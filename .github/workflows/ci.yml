@@ -210,12 +210,14 @@ jobs:
           EXIT_CODE: ${{ steps.clean.outputs.exit-code }}
           DRIFT: ${{ steps.clean.outputs.drift }}
           CLEAN: ${{ steps.clean.outputs.clean }}
+          ARCHIVED: ${{ steps.clean.outputs.archived }}
           REPORT: ${{ steps.clean.outputs.report }}
         run: |
           test "$STATUS" = clean
           test "$EXIT_CODE" = 0
           test "$DRIFT" = 0
           test "$CLEAN" = 2
+          test "$ARCHIVED" = 0
           test -s "$REPORT"
       - name: Assert that the action installed exactly one package
         run: |

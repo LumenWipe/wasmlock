@@ -92,7 +92,7 @@ reads no network.
 - `drift`: the hash differs, the reach kind changed (Wasm, external reference or Stellar Asset
   Contract), the external owner or tag changed, or the owner's tag entry was repointed. The old and
   new values are reported.
-- `incomplete`: the provider did not answer, an entry is missing, expired or archived, the
+- `incomplete`: the provider did not answer, an entry is missing or has expired, the
   executable is not understood, or the answer is malformed. A contract that no longer exists is
   incomplete, never clean.
 - `pending`: the contract names pending-upgrade rules, one of them fired, and the pin still holds
@@ -101,6 +101,29 @@ reads no network.
 
 Text output lists drift first, then pending. `--json` prints every contract with its status, old
 and new values, the ledger entries read and a `summary`.
+
+### Archived entries
+
+An entry that was evicted to the archive is still returned by the RPC, with its data and a
+`liveUntilLedgerSeq` of `0`. `wasmlock` reads that data and uses it, because an archived contract
+cannot run or be upgraded until its entries are restored, so its code hash cannot
+change silently (see [security-model.md](security-model.md#archived-entries)). The status is not
+changed by it: a contract whose hash matches is `clean` and the exit code is unchanged. The
+contract is reported as archived in every format:
+
+- text: a line `archived: ...` under the status line of the contract;
+- `--json`: `"archived": true` on the contract (`false` for a contract that was live, and for one
+  that was not read), next to the `liveUntilLedgerSeq` of each entry read, which is `0`;
+- the Action: the `archived` output and a list in the job summary (see [action.md](action.md)).
+
+This holds for a contract pinned while it was live and archived now, and for one pinned while it
+was archived (the entry then has `archivedWhenPinned`, see [lockfile.md](lockfile.md)). If the
+contract is restored and upgraded, its hash changes and `check` reports drift as usual.
+
+An entry the RPC does not return at all is not an archived entry: it is `incomplete`, exit `3`, as
+before. So is an entry that has a `liveUntilLedgerSeq` above `0` that is below the ledger that was
+read: the message prints the numbers it read, `expired at ledger N (read at ledger M)`, and never a
+ledger it did not read. `0` is never printed as a ledger.
 
 Exit codes: `0` all clean, `1` any drift, `2` pending (an upgrade is announced and not applied yet),
 `3` incomplete with no drift, `4` usage, lockfile or configuration error. When mixed, drift wins over
@@ -125,10 +148,11 @@ old code cannot be fetched in this version, and the command exits `3`.
 Exit codes: `0` nothing breaking (no changes, or only informational and non-breaking ones), `1` at
 least one breaking or potentially breaking change, `3` incomplete, `4` usage, lockfile or
 configuration error (including a `uses` name the pinned interface does not have). Incomplete
-means the diff could not be made: a read did not answer, the code entry is missing or archived,
+means the diff could not be made: a read did not answer, the code entry is missing or has expired,
 the code the provider returned does not hash to the requested hash (a code hash is the SHA-256 of
 the Wasm bytes, which are checked before they are parsed), the Wasm does not parse or is above the
 1 MiB cap, the spec does not decode, or the live code has no `contractspecv0`. It is never reported as "no changes".
+Code that is archived is read like code that is live (see [Archived entries](#archived-entries)).
 
 ### What the report does not say
 
@@ -189,6 +213,8 @@ it are `incomplete`, and nothing is written.
 - An id that is already pinned is an error. `--force` replaces the entry whole: `label`, `uses` and
   `pending` are not carried over, pass them again.
 - `--dry-run` prints the entry as JSON and writes nothing.
+- An instance or a code entry that is archived is read and pinned like a live one, and the entry
+  then records `"archivedWhenPinned": true`. A live contract has no such field.
 
 The lockfile is written atomically (a temporary file in the same directory, then a rename), in
 canonical form, and only after the whole entry was built and validated.
@@ -208,7 +234,8 @@ named, whose `check` status is drift:
    with the code hash before they are parsed; bytes that do not hash to it leave the contract not
    updated, exit `3`.
 3. It rewrites the pin: `wasmHash`, `reach` (including the owner entry of an external reference),
-   `codeLedgerHint`, `instanceLedgerHint`, `pinnedAt`, `interface`, `meta` and `imports`. `id`,
+   `codeLedgerHint`, `instanceLedgerHint`, `pinnedAt`, `interface`, `meta`, `imports` and
+   `archivedWhenPinned` (set when the new code or instance is archived, dropped when it is live). `id`,
    `label`, `uses` and `pending` are never touched. A pin that stored the digest only stays
    digest-only.
 4. It writes the lockfile atomically, in canonical form, and a report directory (`--report-dir`,

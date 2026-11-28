@@ -61,6 +61,7 @@ All inputs are optional.
 | `pending` | Number of contracts with a pending upgrade. |
 | `incomplete` | Number of contracts that could not be verified. |
 | `clean` | Number of clean contracts. |
+| `archived` | Number of contracts read from archived ledger entries (`archived: true` in the report). It is not a status and does not change one: an archived contract that matches its pin is counted in `clean` as well, and the job summary names it. |
 | `report` | Path of the JSON report of the CLI, in the runner temp directory. Empty when there is none. It holds the exact strings, so a program that renders it must neutralize them. |
 | `pull-requests` | A single-line JSON array of the URLs of the pull requests created or updated by this run. `propose` mode only; `[]` when there are none. |
 | `issues` | A single-line JSON array of the URLs of the issues created, updated or closed by this run. `propose` mode only; `[]` when there are none. |

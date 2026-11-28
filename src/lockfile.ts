@@ -83,6 +83,11 @@ export interface ContractEntry {
   readonly meta?: readonly MetaEntry[];
   /** The module's host imports when pinned, sorted by module then name. */
   readonly imports?: readonly ImportEntry[];
+  /**
+   * Present, and `true`, when an entry the pin rests on was archived when it was pinned. Absent
+   * means it was live; `false` is never written. Informational: `check` compares hashes only.
+   */
+  readonly archivedWhenPinned?: true;
   /** The functions the integrator calls. Absent means undeclared, not "none". */
   readonly uses?: readonly string[];
   /** Names of pending-upgrade rules to apply to this contract. */
@@ -512,7 +517,7 @@ function readContract(c: Collector, path: string, value: unknown): ContractEntry
     path,
     obj,
     ["id", "reach", "wasmHash", "codeLedgerHint", "instanceLedgerHint", "pinnedAt", "interface"],
-    ["label", "meta", "imports", "uses", "pending"],
+    ["label", "meta", "imports", "uses", "pending", "archivedWhenPinned"],
   );
   const id = c.contractId(`${path}.id`, obj["id"]);
   const label = Object.hasOwn(obj, "label") ? c.nonEmptyString(`${path}.label`, obj["label"]) : undefined;
@@ -530,6 +535,12 @@ function readContract(c: Collector, path: string, value: unknown): ContractEntry
   const pending = Object.hasOwn(obj, "pending")
     ? readNames(c, `${path}.pending`, obj["pending"], /^[a-z][a-z0-9-]{0,63}$/, "rule name")
     : undefined;
+
+  let archivedWhenPinned: true | undefined;
+  if (Object.hasOwn(obj, "archivedWhenPinned")) {
+    if (obj["archivedWhenPinned"] === true) archivedWhenPinned = true;
+    else c.add(`${path}.archivedWhenPinned`, "must be true when present; leave it out for a contract that was live");
+  }
 
   if (reach?.kind === "external" && wasmHash !== undefined && reach.ownerEntry.hash !== wasmHash) {
     c.add(`${path}.wasmHash`, "must equal reach.ownerEntry.hash: the tag entry holds the pinned hash");
@@ -558,6 +569,7 @@ function readContract(c: Collector, path: string, value: unknown): ContractEntry
     ...(imports !== undefined && { imports }),
     ...(uses !== undefined && { uses }),
     ...(pending !== undefined && { pending }),
+    ...(archivedWhenPinned !== undefined && { archivedWhenPinned }),
   };
 }
 
