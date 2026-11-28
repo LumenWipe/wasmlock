@@ -6,6 +6,12 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The release workflow retries `npm audit signatures` for about three minutes after a publish. The
+  registry indexes the provenance attestation a little after it accepts the package, and the first
+  read of 0.2.0 answered 404 although the package and its attestation were fine.
+
 ## [0.2.0] - 2026-11-28
 
 Contracts whose entries were evicted to the archive can now be pinned and checked. Found by pinning

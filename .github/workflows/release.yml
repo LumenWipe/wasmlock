@@ -298,7 +298,15 @@ jobs:
         run: |
           set -euo pipefail
           cd "$DIR"
-          npm audit signatures
+          # The registry indexes the attestation a little after it accepts the package, so the first
+          # read can answer 404. Try for about three minutes before calling that a failure.
+          for attempt in $(seq 1 12); do
+            if npm audit signatures; then exit 0; fi
+            echo "attempt $attempt of 12 failed; the attestation may not be indexed yet"
+            sleep 15
+          done
+          echo "::error title=release::npm audit signatures kept failing for three minutes"
+          exit 1
       - name: The registry integrity is the integrity of the tarball that was verified
         env:
           VERSION: ${{ needs.verify.outputs.version }}
