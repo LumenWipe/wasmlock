@@ -90,6 +90,9 @@ outputs:
   clean:
     description: Number of clean contracts.
     value: ${{ steps.run.outputs.clean }}
+  archived:
+    description: Number of contracts read from archived ledger entries. Their status is unchanged; this counts them so a workflow can see them.
+    value: ${{ steps.run.outputs.archived }}
   report:
     description: Path of the JSON report of the CLI, written to the runner temp directory. Empty when there is none.
     value: ${{ steps.run.outputs.report }}

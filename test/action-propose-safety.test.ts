@@ -177,7 +177,7 @@ describe("refused inputs fail before anything is written", () => {
       expect(result.code).toBe(0);
       expect(s.fake.requests).toEqual([]);
       expect(parseOutputs(result.outputs)["pull-requests"]).toBeUndefined();
-      expect(result.outputs.split("\n").filter((l) => l !== "")).toHaveLength(7);
+      expect(result.outputs.split("\n").filter((l) => l !== "")).toHaveLength(8);
     } finally {
       result.dispose();
     }

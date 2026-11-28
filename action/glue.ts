@@ -158,13 +158,15 @@ export interface Outputs {
   readonly pending: string;
   readonly incomplete: string;
   readonly clean: string;
+  /** The number of contracts read from archived entries. Set by `check` and `propose` runs that read a report. */
+  readonly archived?: string;
   readonly report: string;
   /** Set in `propose` mode only: a single-line JSON array of URLs. */
   readonly "pull-requests"?: string;
   readonly issues?: string;
 }
 
-export const OUTPUT_NAMES: readonly (keyof Outputs)[] = ["status", "exit-code", "drift", "pending", "incomplete", "clean", "report", "pull-requests", "issues"];
+export const OUTPUT_NAMES: readonly (keyof Outputs)[] = ["status", "exit-code", "drift", "pending", "incomplete", "clean", "archived", "report", "pull-requests", "issues"];
 
 /** The output lines. An output a mode does not set is not written, so `check` mode writes the seven it always wrote. */
 export function outputsText(outputs: Outputs): string {
@@ -312,6 +314,7 @@ export function parseReport(text: string): CheckReport {
     const label = contract["label"];
     if (label !== null && typeof label !== "string") return bad();
     if (!isStringArray(contract["reasons"])) return bad();
+    if (contract["archived"] !== undefined && typeof contract["archived"] !== "boolean") return bad();
     const changes = contract["changes"];
     if (!Array.isArray(changes)) return bad();
     for (const change of changes as unknown[]) {
@@ -339,6 +342,11 @@ export function countStatuses(report: CheckReport): Counts {
     else clean++;
   }
   return { drift, pending, incomplete, clean };
+}
+
+/** The contracts whose entries were archived when read. A report from before the field existed has none. */
+export function countArchived(report: CheckReport): number {
+  return report.contracts.filter((contract) => contract.archived).length;
 }
 
 const HASH = /^[0-9a-f]{64}$/;
@@ -432,6 +440,9 @@ export interface SummaryInput {
   readonly problem: string | null;
 }
 
+/** The archived contracts the summary names one by one. */
+const MAX_ARCHIVED_LISTED = 20;
+
 const ROW_BUDGET = MAX_LINE_BYTES - 64;
 
 function describeContract(contract: ContractResult, render: Renderers): string {
@@ -484,6 +495,18 @@ export function buildSummary(input: SummaryInput, render: Renderers): string {
   for (const status of STATUSES) lines.push(`| ${status} | ${String(counts[status])} |`);
   lines.push("");
   lines.push(`Network ${render.forMarkdown(report.network, 24)}, ${report.ledger === null ? "no ledger read" : `ledger ${String(report.ledger)}`}.`, "");
+  const archived = report.contracts.filter((contract) => contract.archived);
+  if (archived.length > 0) {
+    lines.push(
+      `**${String(archived.length)} contract(s) were archived when read.** Archived code cannot run or change until its entries are restored, so the status above still holds; any change of the code hash is reported as drift on the next check. They are:`,
+      "",
+    );
+    for (const contract of archived.slice(0, MAX_ARCHIVED_LISTED)) {
+      lines.push(`- ${render.isContractAddress(contract.id) ? `\`${contract.id}\`` : render.forMarkdown(contract.id, 80)} (${contract.status})`);
+    }
+    if (archived.length > MAX_ARCHIVED_LISTED) lines.push(`- ${String(archived.length - MAX_ARCHIVED_LISTED)} more; the \`report\` output lists them`);
+    lines.push("");
+  }
   if (counts.incomplete > 0) {
     lines.push(`**${String(counts.incomplete)} contract(s) could not be verified.** A check that was skipped is not a clean check.`, "");
   }

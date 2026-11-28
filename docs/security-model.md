@@ -109,6 +109,36 @@ link, an image or a control sequence.
 What the lockfile stores of a contract's meta is bounded as well, see
 [lockfile.md](lockfile.md#bounds-on-contract-text).
 
+## Archived entries
+
+A Soroban entry that outlives its time to live is evicted to the archive. The RPC still returns an
+archived entry with its data, and reports its `liveUntilLedgerSeq` as `0`. `wasmlock` reads that
+data and uses it: `add` pins it, `check`, `diff` and `update` compare with it, and `check` reports
+the contract as archived (`archived: true`) without changing its status or the exit code.
+
+Why this is safe. An archived contract cannot run, and nothing can upgrade it, until its entries
+are restored. So the hash read from archived data is as stable as the hash of a live contract
+nobody touches. The restore can be part of the same transaction that uses or upgrades the
+contract, so a restore is not a separate event to watch for. What protects the pin is that any
+change of the code hash shows as drift on the next check, whether the contract was archived or not.
+
+What is not covered:
+
+- **A pending restore is not visible.** From an archived read you cannot tell whether a restore
+  is about to happen, or when one last did. A contract can be restored and upgraded between two
+  checks; `check` then reports drift, but not before it happens.
+- **It says nothing about when it will be restored.** `archived` is a fact about the ledger when it
+  was read, not a promise. A contract that is archived now can be live at the next check.
+- **Instance storage is as it was when the entry was evicted.** Pending-upgrade rules read it, so
+  for an archived instance they see the last state before eviction, which cannot change until a
+  restore.
+- **The provider is trusted as before.** It could return stale data for an entry it says is
+  archived, or claim an entry is archived when it is live. The limits on a provider that lies, below,
+  apply to the archive as they do to the rest of the ledger.
+- **An entry the RPC does not return is not an archived entry.** It is `incomplete`. So is an entry
+  with a `liveUntilLedgerSeq` above `0` that is behind the ledger that was read: the tool does not
+  decide what that means, and prints the numbers it read.
+
 ## Limits, stated plainly
 
 These are things the tool cannot do or does not do. A review that relies on `wasmlock` must account

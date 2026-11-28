@@ -1,4 +1,4 @@
-import type { ContractResult, EntryReader } from "./check.ts";
+import { isArchived, type ContractResult, type EntryReader } from "./check.ts";
 import { codeKey, DecodeError, decodeVerifiedCode } from "./ledger.ts";
 import type { ContractEntry, Reach } from "./lockfile.ts";
 import { snapshotFromWasm, SpecError, type WasmInterface } from "./spec.ts";
@@ -12,6 +12,8 @@ export interface LiveCode {
   readonly codeLedgerHint: number;
   readonly instanceLedgerHint: number;
   readonly pinnedAt: number;
+  /** An entry the pin rests on was archived when it was read. */
+  readonly archived: boolean;
   readonly wasm: WasmInterface;
 }
 
@@ -64,6 +66,7 @@ export function readLiveCode(result: ContractResult, ledger: number | null, read
       codeLedgerHint: code.stamp.lastModifiedLedgerSeq,
       instanceLedgerHint: entries.instance.lastModifiedLedgerSeq,
       pinnedAt: ledger,
+      archived: result.archived || isArchived(code.stamp),
       wasm,
     },
   };
@@ -89,6 +92,7 @@ export function entryFromLive(kept: Kept, live: LiveCode, snapshot: boolean): Co
     interface: snapshot ? { digest: live.wasm.digest, snapshot: live.wasm.snapshot } : { digest: live.wasm.digest },
     meta: live.wasm.meta,
     imports: live.wasm.imports,
+    ...(live.archived && { archivedWhenPinned: true as const }),
     ...(kept.uses !== undefined && { uses: kept.uses }),
     ...(kept.pending !== undefined && { pending: kept.pending }),
   };

@@ -25,6 +25,7 @@ function contract(index: number, status: Status): ContractResult {
     id: syntheticContractId(`action ${String(index)}`),
     label: index % 5 === 0 ? null : text,
     status,
+    archived: false,
     pinned: { reach: { kind: "wasm" as const }, wasmHash: syntheticHash(`old ${String(index)}`) },
     live: { reach: { kind: "wasm" as const }, wasmHash: syntheticHash(`new ${String(index)}`) },
     reasons: [] as string[],

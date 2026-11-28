@@ -37,10 +37,24 @@ export interface LedgerStamp {
   readonly liveUntilLedgerSeq: number | null;
 }
 
+/**
+ * The RPC returns an entry that was evicted to the archive with its data and a live-until ledger of
+ * 0. Zero means "archived", never a ledger number: no entry expires at ledger 0.
+ */
+export const ARCHIVED_LIVE_UNTIL = 0;
+
+export const isArchived = (stamp: LedgerStamp | null): boolean => stamp !== null && stamp.liveUntilLedgerSeq === ARCHIVED_LIVE_UNTIL;
+
 export interface ContractResult {
   readonly id: string;
   readonly label: string | null;
   readonly status: Status;
+  /**
+   * True when an entry this result rests on (the instance, the code, an owner's tag) was archived
+   * when it was read. It does not change the status: an archived contract cannot run or be
+   * upgraded until its entries are restored, so its code hash cannot change silently.
+   */
+  readonly archived: boolean;
   readonly pinned: { readonly reach: ReachState; readonly wasmHash: string };
   /** What the ledger says now. Null when the instance could not be read or understood. */
   readonly live: { readonly reach: ReachState; readonly wasmHash: string | null } | null;
@@ -122,7 +136,8 @@ export class EntryReader {
     if (entry.liveUntilLedgerSeq === undefined) {
       return { ok: false, reason: `${what} has no TTL, which a contract entry always has` };
     }
-    if (entry.liveUntilLedgerSeq < readAt) {
+    // Archived (0): the RPC still returns the data, so it is read and used. A missing entry is another case.
+    if (entry.liveUntilLedgerSeq !== ARCHIVED_LIVE_UNTIL && entry.liveUntilLedgerSeq < readAt) {
       return {
         ok: false,
         reason: `${what} expired at ledger ${String(entry.liveUntilLedgerSeq)} (read at ledger ${String(readAt)}) and is archived`,
@@ -177,7 +192,10 @@ function liveReach(executable: Exclude<Executable, { kind: "unknown" }>): ReachS
     : { kind: executable.kind };
 }
 
+const anyArchived = (entries: ContractResult["entries"]): boolean => isArchived(entries.instance) || isArchived(entries.code) || isArchived(entries.ownerEntry);
+
 function incomplete(contract: ContractEntry, reasons: readonly string[], partial: Partial<ContractResult> = {}): ContractResult {
+  const entries = partial.entries ?? { instance: null, code: null, ownerEntry: null };
   return {
     id: contract.id,
     label: contract.label ?? null,
@@ -186,8 +204,9 @@ function incomplete(contract: ContractEntry, reasons: readonly string[], partial
     live: null,
     changes: [],
     reasons,
-    entries: { instance: null, code: null, ownerEntry: null },
     ...partial,
+    archived: anyArchived(entries),
+    entries,
   };
 }
 
@@ -293,6 +312,7 @@ function evaluate(contract: ContractEntry, reader: EntryReader, context: Pending
     id: contract.id,
     label: contract.label ?? null,
     status,
+    archived: anyArchived({ instance: instanceStamp, code, ownerEntry }),
     pinned: { reach: pinned, wasmHash: contract.wasmHash },
     live: { reach: live, wasmHash: liveHash },
     changes,

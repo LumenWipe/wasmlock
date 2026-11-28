@@ -103,14 +103,64 @@ describe("outputs and the report file", () => {
     try {
       const lines = result.outputs.split("\n");
       expect(lines.pop()).toBe("");
-      expect(lines.map((line) => line.split("=")[0])).toEqual(["status", "exit-code", "drift", "pending", "incomplete", "clean", "report"]);
+      expect(lines.map((line) => line.split("=")[0])).toEqual(["status", "exit-code", "drift", "pending", "incomplete", "clean", "archived", "report"]);
       const outputs = parseOutputs(result.outputs);
-      expect(outputs).toMatchObject({ status: "drift", "exit-code": "1", drift: "1", pending: "0", incomplete: "0", clean: "1" });
+      expect(outputs).toMatchObject({ status: "drift", "exit-code": "1", drift: "1", pending: "0", incomplete: "0", clean: "1", archived: "0" });
       const path = outputs["report"] ?? "";
       expect(path.startsWith(result.temp)).toBe(true);
       expect(path).toMatch(/wasmlock-report-[0-9a-f]{16}\.json$/);
       const report = JSON.parse(readFileSync(path, "utf8")) as { exitCode: number; summary: { drift: number } };
       expect(report).toMatchObject({ exitCode: 1, summary: { drift: 1 } });
+    } finally {
+      result.dispose();
+    }
+  }, 60_000);
+
+  test("archived contracts are counted in the output and named in the summary, and the exit policy does not change", async () => {
+    const fake = fakePackage(FAKE_CLI);
+    scratch.push(fake);
+    const base = hostileReport(3, ["clean"]);
+    const report = { ...base, contracts: base.contracts.map((contract, index) => ({ ...contract, archived: index !== 1 })) };
+    const file = join(dir(), "report.json");
+    writeFileSync(file, JSON.stringify(report));
+    const result = await glue({ WASMLOCK_ACTION_PACKAGE_DIR: fake, FAKE_CLI_OUTPUT: file, FAKE_CLI_EXIT: "0", WASMLOCK_ACTION_FAIL_ON: "drift,pending,incomplete" });
+    try {
+      expect(result.code).toBe(0);
+      expect(parseOutputs(result.outputs)).toMatchObject({ status: "clean", "exit-code": "0", clean: "3", archived: "2" });
+      expect(result.summary).toContain("2 contract(s) were archived when read");
+      for (const index of [0, 2]) expect(result.summary).toContain(`\`${base.contracts[index]?.id ?? ""}\``);
+      expect(result.summary).not.toContain(`\`${base.contracts[1]?.id ?? ""}\``);
+      expect(markdownViolations(result.summary)).toEqual([]);
+    } finally {
+      result.dispose();
+    }
+  }, 60_000);
+
+  test("a report without the archived field, from an older CLI, counts none", async () => {
+    const fake = fakePackage(FAKE_CLI);
+    scratch.push(fake);
+    const base = hostileReport(2, ["clean"]);
+    const file = join(dir(), "report.json");
+    writeFileSync(file, JSON.stringify({ ...base, contracts: base.contracts.map((contract) => Object.fromEntries(Object.entries(contract).filter(([key]) => key !== "archived"))) }));
+    const result = await glue({ WASMLOCK_ACTION_PACKAGE_DIR: fake, FAKE_CLI_OUTPUT: file, FAKE_CLI_EXIT: "0" });
+    try {
+      expect(parseOutputs(result.outputs)).toMatchObject({ status: "clean", archived: "0" });
+      expect(result.summary).not.toContain("archived");
+    } finally {
+      result.dispose();
+    }
+  }, 60_000);
+
+  test("a report whose archived field is not a boolean is refused", async () => {
+    const fake = fakePackage(FAKE_CLI);
+    scratch.push(fake);
+    const base = hostileReport(1, ["clean"]);
+    const file = join(dir(), "report.json");
+    writeFileSync(file, JSON.stringify({ ...base, contracts: base.contracts.map((contract) => ({ ...contract, archived: "yes" })) }));
+    const result = await glue({ WASMLOCK_ACTION_PACKAGE_DIR: fake, FAKE_CLI_OUTPUT: file, FAKE_CLI_EXIT: "0" });
+    try {
+      expect(result.code).toBe(1);
+      expect(parseOutputs(result.outputs)).toMatchObject({ status: "error" });
     } finally {
       result.dispose();
     }

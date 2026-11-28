@@ -366,6 +366,7 @@ describe("report", () => {
       id: AQUARIUS_ROUTER,
       label: null,
       status: "drift",
+      archived: false,
       pinned: { reach: { kind: "wasm" }, wasmHash: ROUTER_HASH_BEFORE },
       live: { reach: { kind: "wasm" }, wasmHash: ROUTER_HASH },
       changes: [{ field: "wasmHash", old: ROUTER_HASH_BEFORE, new: ROUTER_HASH }],
