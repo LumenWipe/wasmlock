@@ -6,11 +6,10 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
-### Fixed
+## [0.2.0] - 2026-11-28
 
-- `add`, `check`, `diff` and `update` read an entry that the RPC returns as archived (its
-  `liveUntilLedgerSeq` is `0`) instead of refusing it with exit `3`. The error text no longer says
-  `expired at ledger 0`. An entry the RPC does not return is still incomplete.
+Contracts whose entries were evicted to the archive can now be pinned and checked. Found by pinning
+the 49 mainnet contracts of a real protocol registry: 18 of them were refused before.
 
 ### Added
 
@@ -20,6 +19,17 @@ All notable changes to this project are written here. The format follows
 - The lockfile entry has an optional `archivedWhenPinned: true`, set by `add` and `update` when
   the pin was read from archived entries. The lockfile version stays 1 and a file without the field
   is valid.
+
+### Changed
+
+- A lockfile that holds `archivedWhenPinned` is rejected by 0.1.0, which refuses unknown fields.
+  Upgrade everywhere the lockfile is read before committing one that has the field.
+
+### Fixed
+
+- `add`, `check`, `diff` and `update` read an entry that the RPC returns as archived (its
+  `liveUntilLedgerSeq` is `0`) instead of refusing it with exit `3`. The error text no longer says
+  `expired at ledger 0`. An entry the RPC does not return is still incomplete.
 
 ## [0.1.0] - 2026-11-28
 
@@ -76,5 +86,6 @@ The first release.
 - The release workflow has not run against the real npm registry. The first release is its first
   run.
 
-[Unreleased]: https://github.com/LumenWipe/wasmlock/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/LumenWipe/wasmlock/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/LumenWipe/wasmlock/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LumenWipe/wasmlock/releases/tag/v0.1.0
