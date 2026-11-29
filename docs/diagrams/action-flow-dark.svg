@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 732" width="960" height="732" role="img" aria-labelledby="action-flow-title action-flow-desc">
+<title id="action-flow-title">The GitHub Action in two modes</title>
+<desc id="action-flow-desc">The Action installs wasmlock at an exact version and runs check, then follows one of two modes. Check mode is read-only: it writes the job summary, annotations and outputs and fails the job according to fail-on. Propose mode runs the same check and then, through the GitHub REST API only and with no git operations, opens or updates one branch and one pull request per drifted contract and hash, leaves a closed pull request ignored and a branch a person pushed to alone, respects a limit on open pull requests, and keeps one issue per pending upgrade keyed on the candidate hash. A person merges.</desc>
+<defs><style>.s{font-family:Geist, "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif}.m{font-family:"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}.b{font-weight:600}</style><marker id="action-flow-arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#8B919B"/></marker><marker id="action-flow-arrow-ink" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#F6F7F8"/></marker><marker id="action-flow-arrow-accent" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#7BA2FF"/></marker></defs>
+<rect width="960" height="732" fill="#0C0E12"/>
+<text x="32" y="40" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">THE GITHUB ACTION IN TWO MODES</text>
+<rect x="272" y="64" width="416" height="52" rx="4" fill="#F6F7F8"/>
+<text x="480" y="87" class="s b" font-size="13" fill="#0C0E12" text-anchor="middle">Install wasmlock, then run check</text>
+<text x="480" y="105" class="s" font-size="11" fill="#0C0E12" text-anchor="middle" fill-opacity="0.9">exact version, no shell, reads the ledger</text>
+<path d="M352 116 L352 126 Q352 134 344 134 L252 134 Q244 134 244 142 L244 150" fill="none" stroke="#8B919B" stroke-width="1.5" marker-end="url(#action-flow-arrow)"/>
+<path d="M608 116 L608 126 Q608 134 616 134 L692 134 Q700 134 700 142 L700 150" fill="none" stroke="#8B919B" stroke-width="1.5" marker-end="url(#action-flow-arrow)"/>
+<rect x="32" y="152" width="424" height="528" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<text x="48" y="182" class="m b" font-size="14" fill="#F6F7F8">mode: check</text>
+<text x="184" y="182" class="s" font-size="11" fill="#B6BBC4">the default</text>
+<rect x="364" y="164" width="76" height="24" rx="4" fill="#0C0E12" stroke="#F6F7F8" stroke-width="1.5"/>
+<text x="402" y="180" class="s b" font-size="11" fill="#F6F7F8" text-anchor="middle">read-only</text>
+<text x="48" y="210" class="s" font-size="11" fill="#B6BBC4" xml:space="preserve"><tspan class="m">contents: read</tspan>, and no token</text>
+<text x="48" y="240" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">IT WRITES</text>
+<rect x="48" y="250" width="392" height="44" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1.5"/>
+<text x="62" y="268" class="s b" font-size="12" fill="#F6F7F8">Job summary</text>
+<text x="62" y="284" class="s" font-size="11" fill="#B6BBC4">contracts that are not clean, the first 200</text>
+<rect x="48" y="302" width="392" height="44" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1.5"/>
+<text x="62" y="320" class="s b" font-size="12" fill="#F6F7F8">Annotations</text>
+<text x="62" y="336" class="s" font-size="11" fill="#B6BBC4">an error if it fails the job, otherwise a warning</text>
+<rect x="48" y="354" width="392" height="62" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1.5"/>
+<text x="62" y="372" class="s b" font-size="12" fill="#F6F7F8">Outputs</text>
+<text x="62" y="388" class="m" font-size="10.5" fill="#B6BBC4">status, exit-code, drift, pending,</text>
+<text x="62" y="403" class="m" font-size="10.5" fill="#B6BBC4">incomplete, clean, archived, report</text>
+<text x="48" y="444" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">THEN THE JOB FAILS BY POLICY</text>
+<rect x="48" y="456" width="392" height="22" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1"/>
+<text x="60" y="471" class="m b" font-size="11.5" fill="#F6F7F8">drift</text>
+<text x="428" y="471" class="s" font-size="11" fill="#B6BBC4" text-anchor="end">fails the job by default</text>
+<rect x="48" y="482" width="392" height="22" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1"/>
+<text x="60" y="497" class="m b" font-size="11.5" fill="#F6F7F8">pending</text>
+<text x="428" y="497" class="s" font-size="11" fill="#B6BBC4" text-anchor="end">fails only when in fail-on</text>
+<rect x="48" y="508" width="392" height="22" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1"/>
+<text x="60" y="523" class="m b" font-size="11.5" fill="#F6F7F8">incomplete</text>
+<text x="428" y="523" class="s" font-size="11" fill="#B6BBC4" text-anchor="end">fails only when listed, else a warning</text>
+<rect x="48" y="534" width="392" height="22" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1"/>
+<text x="60" y="549" class="m b" font-size="11.5" fill="#F6F7F8">clean</text>
+<text x="428" y="549" class="s" font-size="11" fill="#B6BBC4" text-anchor="end">never fails</text>
+<text x="48" y="580" class="s" font-size="11" fill="#B6BBC4">A usage or configuration error (exit 4) always fails.</text>
+<text x="48" y="596" class="s" font-size="11" fill="#B6BBC4">An empty fail-on fails on none.</text>
+<line x1="48" y1="648" x2="440" y2="648" stroke="#2A303A" stroke-width="1"/>
+<text x="48" y="668" class="s b" font-size="11.5" fill="#F6F7F8">Writes nothing to the repository: no branch, no PR.</text>
+<rect x="472" y="152" width="456" height="528" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<text x="488" y="182" class="m b" font-size="14" fill="#F6F7F8">mode: propose</text>
+<rect x="780" y="164" width="132" height="24" rx="4" fill="#0C0E12" stroke="#F6F7F8" stroke-width="1.5"/>
+<text x="846" y="180" class="s b" font-size="11" fill="#F6F7F8" text-anchor="middle">check + propose</text>
+<text x="488" y="210" class="s" font-size="10.5" fill="#B6BBC4" xml:space="preserve"><tspan class="m">contents: write</tspan>, <tspan class="m">pull-requests: write</tspan>, <tspan class="m">issues: write</tspan></text>
+<text x="488" y="226" class="s" font-size="11" fill="#B6BBC4">a scoped token, used for the REST API only</text>
+<text x="488" y="256" class="s b" font-size="12" fill="#F6F7F8">For each drifted contract and hash</text>
+<text x="488" y="272" class="s" font-size="11" fill="#B6BBC4" xml:space="preserve">runs <tspan class="m">wasmlock update</tspan> on a fresh copy of the base lockfile;</text>
+<text x="488" y="288" class="s" font-size="11" fill="#B6BBC4">one branch, named from the contract and the hash:</text>
+<rect x="488" y="296" width="424" height="24" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1.5"/>
+<text x="500" y="312" class="m b" font-size="11.5" fill="#F6F7F8">wasmlock/&lt;network&gt;-&lt;id8&gt;-&lt;hash8&gt;</text>
+<text x="488" y="338" class="s" font-size="11" fill="#B6BBC4">stateless: the branch is the state, nothing else is kept</text>
+<text x="488" y="360" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">IT FINDS</text>
+<text x="712" y="360" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">IT DOES</text>
+<line x1="488" y1="368" x2="912" y2="368" stroke="#2A303A" stroke-width="1"/>
+<text x="488" y="383" class="s" font-size="11" fill="#F6F7F8">no pull request for</text>
+<text x="488" y="396" class="s" font-size="11" fill="#F6F7F8">that branch</text>
+<path d="M696 385 L704 385 M701 381 L705 385 L701 389" fill="none" stroke="#8B919B" stroke-width="1.3"/>
+<text x="712" y="383" class="s" font-size="11" fill="#B6BBC4">opens the branch, one commit</text>
+<text x="712" y="396" class="s" font-size="11" fill="#B6BBC4">and one pull request</text>
+<line x1="488" y1="402" x2="912" y2="402" stroke="#2A303A" stroke-width="1"/>
+<text x="488" y="417" class="s" font-size="11" fill="#F6F7F8">an open PR, all commits</text>
+<text x="488" y="430" class="s" font-size="11" fill="#F6F7F8">its own</text>
+<path d="M696 419 L704 419 M701 415 L705 419 L701 423" fill="none" stroke="#8B919B" stroke-width="1.3"/>
+<text x="712" y="417" class="s" font-size="11" fill="#B6BBC4">updates it, never a duplicate;</text>
+<text x="712" y="430" class="s" font-size="11" fill="#B6BBC4">nothing if unchanged</text>
+<line x1="488" y1="436" x2="912" y2="436" stroke="#2A303A" stroke-width="1"/>
+<text x="488" y="451" class="s" font-size="11" fill="#F6F7F8">a PR closed without</text>
+<text x="488" y="464" class="s" font-size="11" fill="#F6F7F8">a merge</text>
+<path d="M696 453 L704 453 M701 449 L705 453 L701 457" fill="none" stroke="#8B919B" stroke-width="1.3"/>
+<text x="712" y="451" class="s" font-size="11" fill="#B6BBC4">ignores that hash</text>
+<line x1="488" y1="470" x2="912" y2="470" stroke="#2A303A" stroke-width="1"/>
+<text x="488" y="485" class="s" font-size="11" fill="#F6F7F8">a commit a person</text>
+<text x="488" y="498" class="s" font-size="11" fill="#F6F7F8">pushed to the branch</text>
+<path d="M696 487 L704 487 M701 483 L705 487 L701 491" fill="none" stroke="#8B919B" stroke-width="1.3"/>
+<text x="712" y="485" class="s" font-size="11" fill="#B6BBC4">leaves the branch and</text>
+<text x="712" y="498" class="s" font-size="11" fill="#B6BBC4">the PR alone</text>
+<line x1="488" y1="504" x2="912" y2="504" stroke="#2A303A" stroke-width="1"/>
+<text x="488" y="519" class="s" font-size="11" fill="#F6F7F8">open PRs at the limit</text>
+<text x="488" y="532" class="s" font-size="11" fill="#F6F7F8">(pr-limit, default 5)</text>
+<path d="M696 521 L704 521 M701 517 L705 521 L701 525" fill="none" stroke="#8B919B" stroke-width="1.3"/>
+<text x="712" y="519" class="s" font-size="11" fill="#B6BBC4">opens no new one; still</text>
+<text x="712" y="532" class="s" font-size="11" fill="#B6BBC4">updates the others</text>
+<line x1="488" y1="538" x2="912" y2="538" stroke="#2A303A" stroke-width="1"/>
+<text x="488" y="553" class="s" font-size="11" fill="#F6F7F8">an older hash of the</text>
+<text x="488" y="566" class="s" font-size="11" fill="#F6F7F8">same contract</text>
+<path d="M696 555 L704 555 M701 551 L705 555 L701 559" fill="none" stroke="#8B919B" stroke-width="1.3"/>
+<text x="712" y="553" class="s" font-size="11" fill="#B6BBC4">closes its PR with a link,</text>
+<text x="712" y="566" class="s" font-size="11" fill="#B6BBC4">deletes its branch</text>
+<line x1="488" y1="572" x2="912" y2="572" stroke="#2A303A" stroke-width="1"/>
+<rect x="488" y="580" width="424" height="58" rx="4" fill="#0C0E12" stroke="#2A303A" stroke-width="1.5"/>
+<text x="502" y="598" class="s b" font-size="12" fill="#F6F7F8">For each pending upgrade</text>
+<text x="502" y="614" class="s" font-size="11" fill="#B6BBC4">one issue, keyed on the candidate hash; closed when the</text>
+<text x="502" y="628" class="s" font-size="11" fill="#B6BBC4">upgrade applies or reverts, never reopened if a person closed it</text>
+<line x1="488" y1="648" x2="912" y2="648" stroke="#2A303A" stroke-width="1"/>
+<text x="488" y="668" class="s b" font-size="11.5" fill="#F6F7F8">Never merges, force-pushes or runs git.</text>
+<line x1="32" y1="696" x2="928" y2="696" stroke="#2A303A" stroke-width="1"/>
+<text x="32" y="718" class="s" font-size="11" fill="#B6BBC4">Neither mode signs or submits anything to Stellar. A person merges every re-pin.</text>
+</svg>

@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 704" width="960" height="704" role="img" aria-labelledby="upgrade-timeline-title upgrade-timeline-desc">
+<title id="upgrade-timeline-title">When wasmlock reports an upgrade</title>
+<desc id="upgrade-timeline-desc">Two lanes on one time axis. In a one-step upgrade the owner calls an upgrade function and the code changes in that ledger, so wasmlock reports drift at the next scheduled check. In a two-step timelocked upgrade an announcement is first stored in the contract&#x27;s instance storage, as the aquarius-timelock preset reads with UpgradeDeadline and FutureWASM; wasmlock reports pending at the next check, and drift after the upgrade is applied. Finding the upgrade transaction depends on events a public RPC keeps for about 7 days.</desc>
+<defs><style>.s{font-family:Geist, "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif}.m{font-family:"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}.b{font-weight:600}</style><marker id="upgrade-timeline-arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#8B919B"/></marker><marker id="upgrade-timeline-arrow-ink" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#F6F7F8"/></marker><marker id="upgrade-timeline-arrow-accent" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#7BA2FF"/></marker><pattern id="upgrade-timeline-stripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#FFC300" fill-opacity="0.18"/><rect width="4" height="8" fill="#FFC300"/></pattern></defs>
+<rect width="960" height="704" fill="#0C0E12"/>
+<text x="32" y="40" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">WHY UPGRADES ARE HARD TO SEE</text>
+<text x="32" y="92" class="m" font-size="11" fill="#B6BBC4">scheduled checks</text>
+<path d="M208 88 L922 88" fill="none" stroke="#8B919B" stroke-width="1.5" marker-end="url(#upgrade-timeline-arrow)"/>
+<text x="928" y="74" class="m" font-size="11" fill="#B6BBC4" text-anchor="end">time</text>
+<rect x="32" y="112" width="896" height="152" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<line x1="200" y1="112" x2="200" y2="264" stroke="#2A303A" stroke-width="1.5"/>
+<rect x="32" y="280" width="896" height="224" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<line x1="200" y1="280" x2="200" y2="504" stroke="#2A303A" stroke-width="1.5"/>
+<line x1="248" y1="82" x2="248" y2="94" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="248" y1="98" x2="248" y2="112" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="248" y1="264" x2="248" y2="280" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="368" y1="82" x2="368" y2="94" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="368" y1="98" x2="368" y2="112" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="368" y1="264" x2="368" y2="280" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="488" y1="82" x2="488" y2="94" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="488" y1="98" x2="488" y2="112" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="488" y1="264" x2="488" y2="280" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="608" y1="82" x2="608" y2="94" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="608" y1="98" x2="608" y2="112" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="608" y1="264" x2="608" y2="280" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="728" y1="82" x2="728" y2="94" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="728" y1="98" x2="728" y2="112" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="728" y1="264" x2="728" y2="280" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="848" y1="82" x2="848" y2="94" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="848" y1="98" x2="848" y2="112" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<line x1="848" y1="264" x2="848" y2="280" stroke="#3A414D" stroke-width="1" stroke-dasharray="2,3"/>
+<path d="M368 82 L374 88 L368 94 L362 88 Z" fill="#FFC300" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="368" y1="94" x2="368" y2="112" stroke="#F6F7F8" stroke-width="1" stroke-dasharray="2,3"/>
+<path d="M488 82 L494 88 L488 94 L482 88 Z" fill="#FFC300" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="488" y1="94" x2="488" y2="112" stroke="#F6F7F8" stroke-width="1" stroke-dasharray="2,3"/>
+<path d="M728 82 L734 88 L728 94 L722 88 Z" fill="#FFC300" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="728" y1="94" x2="728" y2="112" stroke="#F6F7F8" stroke-width="1" stroke-dasharray="2,3"/>
+<text x="48" y="140" class="s b" font-size="14" fill="#F6F7F8">One step</text>
+<text x="48" y="162" class="s" font-size="11" fill="#B6BBC4">the owner calls an</text>
+<text x="48" y="178" class="s" font-size="11" fill="#B6BBC4">upgrade function;</text>
+<text x="48" y="194" class="s" font-size="11" fill="#B6BBC4">the code changes in</text>
+<text x="48" y="210" class="s" font-size="11" fill="#B6BBC4">that ledger</text>
+<text x="432" y="136" class="s b" font-size="12" fill="#F6F7F8">Upgrade applied</text>
+<text x="432" y="152" class="s" font-size="11" fill="#B6BBC4">the owner calls the upgrade function,</text>
+<text x="432" y="166" class="s" font-size="11" fill="#B6BBC4">and the code changes in that ledger</text>
+<rect x="208" y="176" width="212" height="16" rx="4" fill="#7BA2FF"/>
+<rect x="420" y="176" width="500" height="16" rx="0" fill="url(#upgrade-timeline-stripe)" stroke="#FFC300" stroke-width="1.5"/>
+<line x1="420" y1="128" x2="420" y2="176" stroke="#F6F7F8" stroke-width="1.5"/>
+<circle cx="420" cy="184" r="5" fill="#F6F7F8" stroke="#15181E" stroke-width="1.5"/>
+<line x1="420" y1="204" x2="488" y2="204" stroke="#8B919B" stroke-width="1.5"/>
+<line x1="420" y1="199" x2="420" y2="209" stroke="#8B919B" stroke-width="1.5"/>
+<line x1="488" y1="199" x2="488" y2="209" stroke="#8B919B" stroke-width="1.5"/>
+<text x="412" y="224" class="s" font-size="11" fill="#B6BBC4" text-anchor="end">unseen until the next check</text>
+<path d="M488 177 L495 184 L488 191 L481 184 Z" fill="#FFC300" stroke="#F6F7F8" stroke-width="1.5"/>
+<rect x="488" y="216" width="168" height="40" rx="4" fill="#FFC300" fill-opacity="0.18" stroke="#FFC300" stroke-width="2"/>
+<rect x="488" y="216" width="168" height="40" rx="4" fill="none" stroke="#FFC300" stroke-width="2"/>
+<text x="500" y="233" class="s b" font-size="12.5" fill="#F6F7F8">drift</text>
+<text x="644" y="233" class="m b" font-size="11" fill="#F6F7F8" text-anchor="end">exit 1</text>
+<text x="500" y="248" class="m" font-size="10.5" fill="#B6BBC4">old hash, new hash</text>
+<text x="48" y="308" class="s b" font-size="14" fill="#F6F7F8">Two steps</text>
+<text x="48" y="330" class="s" font-size="11" fill="#B6BBC4">the owner announces,</text>
+<text x="48" y="346" class="s" font-size="11" fill="#B6BBC4">waits out a delay,</text>
+<text x="48" y="362" class="s" font-size="11" fill="#B6BBC4">then applies</text>
+<text x="300" y="304" class="s b" font-size="12" fill="#F6F7F8">Announce</text>
+<text x="300" y="320" class="s" font-size="11" fill="#B6BBC4" xml:space="preserve"><tspan class="m">commit_upgrade</tspan> stores</text>
+<text x="300" y="334" class="s" font-size="11" fill="#B6BBC4" xml:space="preserve"><tspan class="m">FutureWASM</tspan> and</text>
+<text x="300" y="348" class="s" font-size="11" fill="#B6BBC4" xml:space="preserve"><tspan class="m">UpgradeDeadline</tspan> in the</text>
+<text x="300" y="362" class="s" font-size="11" fill="#B6BBC4">contract's instance storage</text>
+<text x="652" y="304" class="s b" font-size="12" fill="#F6F7F8">Apply</text>
+<text x="652" y="320" class="s" font-size="11" fill="#B6BBC4" xml:space="preserve"><tspan class="m">apply_upgrade</tspan> runs after</text>
+<text x="652" y="334" class="s" font-size="11" fill="#B6BBC4">the deadline and the code</text>
+<text x="652" y="348" class="s" font-size="11" fill="#B6BBC4">changes; the deadline goes</text>
+<text x="652" y="362" class="s" font-size="11" fill="#B6BBC4" xml:space="preserve">back to <tspan class="m">0</tspan></text>
+<rect x="290" y="378" width="350" height="58" rx="4" fill="#FFC300" fill-opacity="0.1" stroke="#FFC300" stroke-width="2" stroke-dasharray="6,4"/>
+<rect x="290" y="378" width="350" height="58" rx="4" fill="none" stroke="#FFC300" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="465" y="394" class="s" font-size="11" fill="#F6F7F8" text-anchor="middle">pending: announced, code unchanged</text>
+<rect x="208" y="404" width="432" height="16" rx="4" fill="#7BA2FF"/>
+<rect x="640" y="404" width="280" height="16" rx="0" fill="url(#upgrade-timeline-stripe)" stroke="#FFC300" stroke-width="1.5"/>
+<line x1="290" y1="296" x2="290" y2="404" stroke="#F6F7F8" stroke-width="1.5"/>
+<line x1="640" y1="296" x2="640" y2="404" stroke="#F6F7F8" stroke-width="1.5"/>
+<circle cx="290" cy="412" r="5" fill="#F6F7F8" stroke="#15181E" stroke-width="1.5"/>
+<circle cx="640" cy="412" r="5" fill="#F6F7F8" stroke="#15181E" stroke-width="1.5"/>
+<path d="M368 405 L375 412 L368 419 L361 412 Z" fill="#FFC300" stroke="#F6F7F8" stroke-width="1.5"/>
+<path d="M728 405 L735 412 L728 419 L721 412 Z" fill="#FFC300" stroke="#F6F7F8" stroke-width="1.5"/>
+<rect x="368" y="448" width="168" height="40" rx="4" fill="#15181E" stroke="#FFC300" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="380" y="465" class="s b" font-size="12.5" fill="#F6F7F8">pending</text>
+<text x="524" y="465" class="m b" font-size="11" fill="#F6F7F8" text-anchor="end">exit 2</text>
+<text x="380" y="480" class="m" font-size="10.5" fill="#B6BBC4">candidate + deadline</text>
+<rect x="728" y="448" width="168" height="40" rx="4" fill="#FFC300" fill-opacity="0.18" stroke="#FFC300" stroke-width="2"/>
+<rect x="728" y="448" width="168" height="40" rx="4" fill="none" stroke="#FFC300" stroke-width="2"/>
+<text x="740" y="465" class="s b" font-size="12.5" fill="#F6F7F8">drift</text>
+<text x="884" y="465" class="m b" font-size="11" fill="#F6F7F8" text-anchor="end">exit 1</text>
+<text x="740" y="480" class="m" font-size="10.5" fill="#B6BBC4">old hash, new hash</text>
+<text x="552" y="465" class="s" font-size="11" fill="#B6BBC4">delay: 3 days on the</text>
+<text x="552" y="481" class="s" font-size="11" fill="#B6BBC4">Aquarius router</text>
+<rect x="32" y="532" width="22" height="10" rx="0" fill="#7BA2FF"/>
+<text x="62" y="541" class="s" font-size="11" fill="#B6BBC4">code equals the pin</text>
+<rect x="196" y="532" width="22" height="10" rx="0" fill="url(#upgrade-timeline-stripe)" stroke="#FFC300" stroke-width="1.2"/>
+<text x="226" y="541" class="s" font-size="11" fill="#B6BBC4">code differs from the pin</text>
+<rect x="396" y="530" width="26" height="14" rx="2" fill="none" stroke="#FFC300" stroke-width="1.8" stroke-dasharray="4,3"/>
+<text x="430" y="541" class="s" font-size="11" fill="#B6BBC4">announced, not applied</text>
+<path d="M628 531 L634 537 L628 543 L622 537 Z" fill="#FFC300" stroke="#F6F7F8" stroke-width="1.5"/>
+<text x="642" y="541" class="s" font-size="11" fill="#B6BBC4">wasmlock reports</text>
+<line x1="32" y1="552" x2="928" y2="552" stroke="#2A303A" stroke-width="1"/>
+<rect x="32" y="568" width="288" height="108" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<text x="48" y="592" class="s b" font-size="12.5" fill="#F6F7F8">One step gives no notice</text>
+<text x="48" y="612" class="s" font-size="11" fill="#B6BBC4">A contract that upgrades in one</text>
+<text x="48" y="628" class="s" font-size="11" fill="#B6BBC4">step exposes no state to read.</text>
+<text x="48" y="644" class="s" font-size="11" fill="#B6BBC4">check can report the drift only</text>
+<text x="48" y="660" class="s" font-size="11" fill="#B6BBC4">after it happened.</text>
+<rect x="336" y="568" width="288" height="108" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<text x="352" y="592" class="s b" font-size="12.5" fill="#F6F7F8">Pending is a signal</text>
+<text x="352" y="612" class="s" font-size="11" fill="#B6BBC4">Rules read instance storage only.</text>
+<text x="352" y="628" class="s" font-size="11" fill="#B6BBC4">The admin can revert, or an</text>
+<text x="352" y="644" class="s" font-size="11" fill="#B6BBC4">emergency path can apply it</text>
+<text x="352" y="660" class="s" font-size="11" fill="#B6BBC4">before the deadline.</text>
+<rect x="640" y="568" width="288" height="108" rx="4" fill="#15181E" stroke="#F6F7F8" stroke-width="1.5"/>
+<text x="656" y="592" class="s b" font-size="12.5" fill="#F6F7F8">Locating it is time limited</text>
+<text x="656" y="612" class="s" font-size="11" fill="#B6BBC4">update finds the upgrade from</text>
+<text x="656" y="628" class="s" font-size="11" fill="#B6BBC4">events. A public RPC keeps about</text>
+<text x="656" y="644" class="s" font-size="11" fill="#B6BBC4">7 days of them; an older upgrade</text>
+<text x="656" y="660" class="s" font-size="11" fill="#B6BBC4">is unavailable, never guessed.</text>
+</svg>
