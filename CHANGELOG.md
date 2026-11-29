@@ -6,6 +6,11 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+Pinning a whole registry is one command, and a lockfile that pins many contracts that share code
+is about half the size. Found by pinning the 49 mainnet contracts of a real protocol registry.
+
 ### Added
 
 - `add` takes several contracts in one run, as `wasmlock add <id> <id> ...` or as
@@ -122,6 +127,7 @@ The first release.
 - The release workflow has not run against the real npm registry. The first release is its first
   run.
 
-[Unreleased]: https://github.com/LumenWipe/wasmlock/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/LumenWipe/wasmlock/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/LumenWipe/wasmlock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/LumenWipe/wasmlock/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LumenWipe/wasmlock/releases/tag/v0.1.0

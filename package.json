@@ -1,6 +1,6 @@
 {
   "name": "wasmlock",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Dependency updater for on-chain Soroban contracts: pins third-party contract code, detects upgrades, documents and proposes a re-pin.",
   "license": "MIT",
   "type": "module",
