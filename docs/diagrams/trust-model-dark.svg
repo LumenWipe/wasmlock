@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 752" width="960" height="752" role="img" aria-labelledby="trust-model-title trust-model-desc">
+<title id="trust-model-title">What wasmlock trusts and what it verifies</title>
+<desc id="trust-model-desc">A matrix of five parties. The RPC provider gets limited trust: the network passphrase is checked at start, code bytes are hashed and must equal the code hash before they are parsed, and an entry it does not return is incomplete. The lockfile is trusted and reviewed in pull requests, and the RPC endpoint is never read from it. Text a contract controls is untrusted and rendered inert in terminal, Markdown and Action output. The Action in check mode has no token and writes nothing to the repository; in propose mode it uses a scoped token and the REST API only. The package has no runtime dependencies, a reproducible build and npm provenance. A final panel lists what is not covered.</desc>
+<defs><style>.s{font-family:Geist, "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif}.m{font-family:"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}.b{font-weight:600}</style><marker id="trust-model-arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#8B919B"/></marker><marker id="trust-model-arrow-ink" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#F6F7F8"/></marker><marker id="trust-model-arrow-accent" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#7BA2FF"/></marker></defs>
+<rect width="960" height="752" fill="#0C0E12"/>
+<text x="32" y="40" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">WHAT WASMLOCK TRUSTS AND WHAT IT VERIFIES</text>
+<text x="48" y="84" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">WHO OR WHAT</text>
+<text x="256" y="84" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">TRUST</text>
+<text x="420" y="84" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">WHAT WASMLOCK DOES ABOUT IT</text>
+<rect x="32" y="96" width="896" height="92" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<text x="48" y="122" class="s b" font-size="13" fill="#F6F7F8">The RPC provider</text>
+<text x="48" y="140" class="s" font-size="11" fill="#B6BBC4">answers are taken as given,</text>
+<text x="48" y="155" class="s" font-size="11" fill="#B6BBC4">except the code bytes</text>
+<rect x="256" y="127.0" width="140" height="30" rx="4" fill="#0C0E12" stroke="#F6F7F8" stroke-width="1.5" stroke-dasharray="4,3"/>
+<line x1="268" y1="142.0" x2="277" y2="142.0" stroke="#F6F7F8" stroke-width="1.8"/>
+<text x="286" y="146.0" class="s b" font-size="11.5" fill="#F6F7F8">limited trust</text>
+<rect x="420" y="117" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="124" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">network passphrase must match the lockfile, or nothing is read</text>
+<rect x="420" y="134" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="141" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">code bytes are hashed and must equal the code hash before parsing</text>
+<rect x="420" y="151" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="158" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">a missing, expired or malformed entry is <tspan class="m">incomplete</tspan>, never <tspan class="m">clean</tspan></text>
+<rect x="420" y="168" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="175" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">https only, no redirects followed, no credentials in the URL</text>
+<rect x="32" y="196" width="896" height="75" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<rect x="32" y="196" width="5" height="75" rx="0" fill="#7BA2FF"/>
+<text x="48" y="222" class="s b" font-size="13" fill="#F6F7F8">The lockfile</text>
+<text x="48" y="240" class="s" font-size="11" fill="#B6BBC4">committed by a person,</text>
+<text x="48" y="255" class="s" font-size="11" fill="#B6BBC4">reviewed in pull requests</text>
+<rect x="256" y="218.5" width="140" height="30" rx="4" fill="#F6F7F8"/>
+<path d="M268 233.5 L271.5 237.0 L277 229.5" fill="none" stroke="#0C0E12" stroke-width="1.8"/>
+<text x="286" y="237.5" class="s b" font-size="11.5" fill="#0C0E12">trusted</text>
+<rect x="420" y="217" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="224" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">the endpoint is never read from it or from the rules file</text>
+<rect x="420" y="234" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="241" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">a pull request can edit pins and <tspan class="m">uses</tspan>, not where the tool connects</text>
+<rect x="420" y="251" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="258" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">unknown fields are errors; <tspan class="m">label</tspan> and <tspan class="m">uses</tspan> are shown inert</text>
+<rect x="32" y="279" width="896" height="92" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<text x="48" y="305" class="s b" font-size="13" fill="#F6F7F8">Text a contract controls</text>
+<text x="48" y="323" class="s" font-size="11" fill="#B6BBC4">names, meta, spec strings,</text>
+<text x="48" y="338" class="s" font-size="11" fill="#B6BBC4">decoded values</text>
+<rect x="256" y="310.0" width="140" height="30" rx="4" fill="#0C0E12" stroke="#F6F7F8" stroke-width="1.5" stroke-dasharray="4,3"/>
+<path d="M268 321.0 L276 329.0 M276 321.0 L268 329.0" fill="none" stroke="#F6F7F8" stroke-width="1.8"/>
+<text x="286" y="329.0" class="s b" font-size="11.5" fill="#F6F7F8">untrusted text</text>
+<rect x="420" y="300" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="307" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">terminal and logs: control characters become visible escapes</text>
+<rect x="420" y="317" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="324" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">Markdown reports: only inside an inline code span</text>
+<rect x="420" y="334" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="341" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">Action log: wrapped in <tspan class="m">::stop-commands::</tspan>; fixed-word annotations</text>
+<rect x="420" y="351" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="358" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">one value is cut at 2,048 code points; <tspan class="m">--json</tspan> keeps exact strings</text>
+<rect x="32" y="379" width="896" height="75" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<text x="48" y="405" class="s b" font-size="13" fill="#F6F7F8">The Action</text>
+<text x="48" y="423" class="s" font-size="11" fill="#B6BBC4">check mode and</text>
+<text x="48" y="438" class="s" font-size="11" fill="#B6BBC4">propose mode</text>
+<rect x="256" y="401.5" width="140" height="30" rx="4" fill="#0C0E12" stroke="#F6F7F8" stroke-width="1.5"/>
+<circle cx="272" cy="416.5" r="4" fill="none" stroke="#F6F7F8" stroke-width="1.8"/>
+<text x="286" y="420.5" class="s b" font-size="11.5" fill="#F6F7F8">scoped</text>
+<rect x="420" y="400" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="407" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">check: no token; writes only the summary, annotations and outputs</text>
+<rect x="420" y="417" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="424" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">propose: scoped token, REST API only, no git, never merges</text>
+<rect x="420" y="434" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="441" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">token: masked, one header, never given to the CLI</text>
+<rect x="32" y="462" width="896" height="92" rx="4" fill="#15181E" stroke="#2A303A" stroke-width="1.5"/>
+<text x="48" y="488" class="s b" font-size="13" fill="#F6F7F8">The wasmlock package</text>
+<text x="48" y="506" class="s" font-size="11" fill="#B6BBC4">what you install</text>
+<text x="48" y="521" class="s" font-size="11" fill="#B6BBC4">and run</text>
+<rect x="256" y="493.0" width="140" height="30" rx="4" fill="#0C0E12" stroke="#F6F7F8" stroke-width="1.5"/>
+<path d="M268 508.0 L271.5 511.5 L277 504.0" fill="none" stroke="#F6F7F8" stroke-width="1.8"/>
+<text x="286" y="512.0" class="s b" font-size="11.5" fill="#F6F7F8">verifiable</text>
+<rect x="420" y="483" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="490" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">zero runtime dependencies: installing it adds one package</text>
+<rect x="420" y="500" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="507" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">reproducible build: two builds are byte-identical</text>
+<rect x="420" y="517" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="524" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve">npm provenance: trusted publishing, no npm token</text>
+<rect x="420" y="534" width="4" height="4" rx="0" fill="#8B919B"/>
+<text x="432" y="541" class="s" font-size="11" fill="#F6F7F8" xml:space="preserve"><tspan class="m">THIRD_PARTY_NOTICES.txt</tspan> lists every inlined package</text>
+<rect x="32" y="570" width="896" height="150" rx="4" fill="none" stroke="#8B919B" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="48" y="596" class="m" font-size="11" fill="#8B919B" letter-spacing="0.08em">WHAT IS NOT COVERED</text>
+<text x="48" y="620" class="s b" font-size="12" fill="#F6F7F8">Whether the new code is safe</text>
+<text x="48" y="636" class="s" font-size="11" fill="#B6BBC4">The spec is self-declared; no code is run</text>
+<text x="48" y="650" class="s" font-size="11" fill="#B6BBC4">or analyzed. A report never says safe.</text>
+<text x="496" y="620" class="s b" font-size="12" fill="#F6F7F8">The ledger itself</text>
+<text x="496" y="636" class="s" font-size="11" fill="#B6BBC4">No light client: a provider can still withhold an</text>
+<text x="496" y="650" class="s" font-size="11" fill="#B6BBC4">entry or lie about storage, events, signers.</text>
+<text x="48" y="672" class="s b" font-size="12" fill="#F6F7F8">Pending state outside instance storage</text>
+<text x="48" y="688" class="s" font-size="11" fill="#B6BBC4">and one-step upgrades give no notice;</text>
+<text x="48" y="702" class="s" font-size="11" fill="#B6BBC4">check reports the drift after the fact.</text>
+<text x="496" y="672" class="s b" font-size="12" fill="#F6F7F8">Upgrades older than about 7 days</text>
+<text x="496" y="688" class="s" font-size="11" fill="#B6BBC4">are reported unavailable by update;</text>
+<text x="496" y="702" class="s" font-size="11" fill="#B6BBC4">a transaction is never guessed.</text>
+</svg>
