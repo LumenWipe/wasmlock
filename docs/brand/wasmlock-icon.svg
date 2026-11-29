@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" role="img" aria-labelledby="t d">
+<title id="t">wasmlock icon</title>
+<desc id="d">Rounded square icon in near black with the wasmlock padlock in off white and the pinned square in blue.</desc>
+<rect width="1000" height="1000" rx="220" fill="#0C0E12"/>
+<g transform="translate(210 148) scale(9.667)"><path fill="#F6F7F8" fill-rule="evenodd" d="M12 24V18A18 18 0 0 1 30 0H30A18 18 0 0 1 48 18V24H37.5V18.0A7.5 7.5 0 0 0 30.0 10.5H30.0A7.5 7.5 0 0 0 22.5 18.0V24ZM6 24H54A6 6 0 0 1 60 30V66A6 6 0 0 1 54 72H6A6 6 0 0 1 0 66V30A6 6 0 0 1 6 24ZM10.5 36h9v9h-9ZM25.5 36h9v9h-9ZM40.5 36h9v9h-9ZM10.5 51h9v9h-9ZM40.5 51h9v9h-9Z"/><path fill="#7BA2FF" d="M25.5 51h9v9h-9Z"/></g>
+</svg>
