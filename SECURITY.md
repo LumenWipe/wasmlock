@@ -6,8 +6,8 @@ are in [docs/security-model.md](docs/security-model.md).
 
 ## Supported versions
 
-Only the latest release gets security fixes. The project has no release yet; until the first one,
-the `main` branch is the only supported code.
+Only the latest release gets security fixes. The latest release is on the npm registry and in the
+[GitHub Releases](https://github.com/LumenWipe/wasmlock/releases) of the repository.
 
 ## How to report
 

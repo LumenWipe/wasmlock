@@ -330,7 +330,8 @@ Using only RPC calls, read-only:
 1. `getHealth` gives the retained ledger range. `getEvents` is called with a `system` filter on the
    contract id and the `executable_update` topic, from the oldest retained ledger to the latest,
    following the cursor. The scan makes at most 60 calls of 200 events; if the cap is hit the scan
-   is reported incomplete. A 7 day window takes about 14 calls.
+   is reported incomplete. A provider scans at most 10000 ledgers per call, so a 7 day window
+   (about 121000 ledgers) takes 13 calls, however few events match.
 2. The upgrade is the last event whose new executable is the live code hash. Its chain is walked
    back through the events, once, to the pinned hash. When several upgrades happened since the pin
    (A to B to C) the whole chain is reported in ledger order and the pin is marked as having

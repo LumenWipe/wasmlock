@@ -88,14 +88,16 @@ describe("the documentation of the supply chain", () => {
     expect(doc).toContain("scripts/allowed-licenses.json");
   });
 
-  test("does not claim provenance before anything is published", () => {
-    expect(doc).toContain("Nothing has been published yet");
-    expect(readme).toContain("Nothing is published yet");
-    for (const text of [doc, readme]) expect(text).not.toMatch(/is published with provenance|carries provenance|has provenance/i);
+  test("states that the package is published, with provenance, and no longer says that nothing is", () => {
+    for (const text of [doc, readme]) {
+      expect(text).not.toMatch(/nothing (?:has been|is) published yet/i);
+      expect(text).not.toMatch(/not on npm/i);
+      expect(text).toMatch(/provenance/);
+    }
+    expect(doc).toContain("is on npm, with a provenance attestation");
   });
 
-  test("says the package is not on npm until the first release", () => {
-    expect(readme).toMatch(/not on npm until the first release/);
-    expect(doc).toMatch(/package is not on npm/);
+  test("keeps the limits of provenance: it says where the tarball was built, not that the code is correct", () => {
+    expect(doc).toContain("does not say that the code is free of defects");
   });
 });

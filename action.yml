@@ -1,5 +1,5 @@
 name: wasmlock
-description: Check the pinned third-party Soroban contracts of a repository against the live ledger, report drift and pending upgrades, and optionally propose a re-pin as a pull request.
+description: Check pinned Soroban contracts against the ledger, report drift and pending upgrades, and propose re-pin pull requests.
 author: wasmlock
 branding:
   icon: lock

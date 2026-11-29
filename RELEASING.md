@@ -6,13 +6,14 @@ published version, how to list the Action on the GitHub Marketplace, and what to
 fails half way. The package and the build are described in
 [docs/supply-chain.md](docs/supply-chain.md).
 
-Nothing has been released yet. The workflow `.github/workflows/release.yml` has not run against the
-real npm registry or the real GitHub Releases API, so anything below that depends on them is marked
-unverified. The first release is the first real run. Run a dry run first (see "Dry run").
+Versions 0.1.0 to 0.3.0 were released with the workflow `.github/workflows/release.yml`, against the
+real npm registry and the real GitHub Releases API. Anything below that no release has exercised is
+still marked unverified. Run a dry run first when the workflow changes (see "Dry run").
 
 ## One-time setup, by the package owner
 
-Only the owner of the npm package can do this. It is done once, before the first release.
+Only the owner of the npm package can do this. It was done once, before the first release, and
+stays here as the record of how the package is set up.
 
 1. **Create the package on npm.** npm trusted publishing is configured on an existing package, so
    the name `wasmlock` must exist before the workflow can publish to it. Check first that the name
