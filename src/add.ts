@@ -1,7 +1,7 @@
-import { evaluateLockfile } from "./check.ts";
+import { type ContractResult, evaluateLockfile } from "./check.ts";
 import { ConfigError } from "./config.ts";
 import { entryFromLive, readLiveCode } from "./entry.ts";
-import { assertUsesKnown } from "./interface-diff.ts";
+import { assertUsesKnown, UsesError } from "./interface-diff.ts";
 import { type ContractEntry, type Lockfile, validateLockfile } from "./lockfile.ts";
 import type { RpcTransport } from "./rpc.ts";
 import type { Rule } from "./rules.ts";
@@ -80,15 +80,122 @@ export async function addContract(lockfile: Lockfile, transport: RpcTransport, o
   const next = validateLockfile({ ...lockfile, contracts: [...lockfile.contracts.filter((contract) => contract.id !== options.id), entry] });
   const stored = next.contracts.find((contract) => contract.id === options.id);
   if (stored === undefined) throw new Error("the validated lockfile lost the new entry");
-  const notes = options.snapshot
-    ? []
-    : ["the entry stores the interface digest only: wasmlock diff against this pin will report the pinned side unavailable"];
-  const warnings = (result.pending?.rules ?? []).flatMap((outcome) => {
+  const notes = options.snapshot ? [] : [NO_SNAPSHOT_NOTE];
+  return { status: "added", entry: stored, lockfile: next, replaced: existing, notes, warnings: pendingWarnings(result) };
+}
+
+/** Things to look at before relying on a pin: a pending rule whose keys are not in the instance storage now. */
+function pendingWarnings(result: ContractResult): string[] {
+  return (result.pending?.rules ?? []).flatMap((outcome) => {
     if (outcome.state === "absent") {
       return [`none of the keys of the pending rule "${outcome.rule}" is in this contract's instance storage now; that is normal before a first commit, so the rule is recorded all the same`];
     }
     if (outcome.state === "unreadable") return [`the pending rule "${outcome.rule}" cannot be read from this contract now: ${outcome.reason ?? "unreadable"}`];
     return [];
   });
-  return { status: "added", entry: stored, lockfile: next, replaced: existing, notes, warnings };
+}
+
+const NO_SNAPSHOT_NOTE = "the entry stores the interface digest only: wasmlock diff against this pin will report the pinned side unavailable";
+
+/** A contract of a run of {@link addContracts}. */
+export interface AddTarget {
+  readonly id: string;
+  readonly label?: string;
+}
+
+/** The options of a run for several contracts: `uses`, `pending`, `snapshot`, `force` and `rules` apply to each of them. */
+export interface AddManyOptions {
+  readonly items: readonly AddTarget[];
+  readonly uses?: readonly string[];
+  readonly pending?: readonly string[];
+  readonly rules?: readonly Rule[];
+  readonly snapshot: boolean;
+  readonly force: boolean;
+  /** Write nothing (`next` is null) unless every contract was pinned or replaced. */
+  readonly allOrNothing: boolean;
+}
+
+export type ContractOutcome =
+  | (AddTarget & { readonly status: "added"; readonly entry: ContractEntry; readonly warnings: readonly string[] })
+  | (AddTarget & { readonly status: "replaced"; readonly entry: ContractEntry; readonly warnings: readonly string[] })
+  /** In the lockfile already, and `force` was not given. */
+  | (AddTarget & { readonly status: "skipped" })
+  | (AddTarget & { readonly status: "stellar-asset" })
+  | (AddTarget & { readonly status: "failed"; readonly reasons: readonly string[] });
+
+export interface AddManyResult {
+  /** One per item, in the order given. */
+  readonly outcomes: readonly ContractOutcome[];
+  /** The lockfile to write, or null when nothing is to be written. */
+  readonly next: Lockfile | null;
+  readonly notes: readonly string[];
+}
+
+/**
+ * Reads several live contracts in one session (one network check, the reads batched by the
+ * transport) and builds their entries, with one validated lockfile at the end. Read-only.
+ * A failure of one contract is its own outcome and never stops or hides the others: it does not
+ * throw, except `NetworkMismatchError` (the whole endpoint is wrong) and `ConfigError` for an id
+ * given twice or an unknown rule. A contract already pinned is skipped without `force`, without
+ * a read. With `allOrNothing`, any contract that is not pinned or replaced leaves `next` null.
+ */
+export async function addContracts(lockfile: Lockfile, transport: RpcTransport, options: AddManyOptions): Promise<AddManyResult> {
+  const seen = new Set<string>();
+  for (const item of options.items) {
+    if (seen.has(item.id)) throw new ConfigError(`${item.id} is listed twice`);
+    seen.add(item.id);
+  }
+  const pinned = new Set(lockfile.contracts.map((contract) => contract.id));
+  const toRead = options.items.filter((item) => options.force || !pinned.has(item.id));
+  const evaluation =
+    toRead.length === 0
+      ? undefined
+      : await evaluateLockfile({ ...lockfile, contracts: toRead.map((item) => probe(item.id, options.pending)) }, transport, options.rules ?? []);
+
+  const uses = options.uses === undefined ? undefined : [...new Set(options.uses)].sort();
+  const pending = options.pending === undefined || options.pending.length === 0 ? undefined : [...new Set(options.pending)].sort();
+  const built = new Map<string, { entry: ContractEntry; warnings: string[] }>();
+  const failures = new Map<string, ContractOutcome>();
+  for (const [index, item] of toRead.entries()) {
+    const label = item.label === undefined ? {} : { label: item.label };
+    const result = evaluation?.results[index];
+    if (evaluation === undefined || result === undefined) throw new Error("evaluateLockfile returned no result for a contract");
+    const read = readLiveCode(result, evaluation.ledger, evaluation.reader);
+    if (read.kind === "stellar-asset") {
+      failures.set(item.id, { ...item, status: "stellar-asset" });
+    } else if (read.kind === "incomplete") {
+      failures.set(item.id, { ...item, status: "failed", reasons: read.reasons });
+    } else {
+      try {
+        assertUsesKnown(read.live.wasm.snapshot, uses);
+      } catch (error) {
+        if (!(error instanceof UsesError)) throw error;
+        failures.set(item.id, { ...item, status: "failed", reasons: [error.message] });
+        continue;
+      }
+      built.set(item.id, {
+        entry: entryFromLive({ id: item.id, ...label, ...(uses !== undefined && { uses }), ...(pending !== undefined && { pending }) }, read.live, options.snapshot),
+        warnings: pendingWarnings(result),
+      });
+    }
+  }
+
+  const complete = options.items.every((item) => built.has(item.id));
+  const write = built.size > 0 && (complete || !options.allOrNothing);
+  let next: Lockfile | null = null;
+  let stored = new Map<string, ContractEntry>();
+  if (write) {
+    const candidate = validateLockfile({ ...lockfile, contracts: [...lockfile.contracts.filter((contract) => !built.has(contract.id)), ...[...built.values()].map((b) => b.entry)] });
+    stored = new Map(candidate.contracts.map((contract) => [contract.id, contract]));
+    next = candidate;
+  }
+  const outcomes = options.items.map((item): ContractOutcome => {
+    const ok = built.get(item.id);
+    if (ok !== undefined) {
+      const entry = stored.get(item.id) ?? ok.entry;
+      return pinned.has(item.id) ? { ...item, status: "replaced", entry, warnings: ok.warnings } : { ...item, status: "added", entry, warnings: ok.warnings };
+    }
+    return failures.get(item.id) ?? { ...item, status: "skipped" };
+  });
+  return { outcomes, next, notes: options.snapshot || built.size === 0 ? [] : [NO_SNAPSHOT_NOTE] };
 }

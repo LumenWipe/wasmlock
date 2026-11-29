@@ -16,9 +16,10 @@ wasmlock check [--lockfile <path>] [--network <name>] [--rpc <url>] [--rules <pa
 wasmlock diff <contract-id> [--lockfile <path>] [--rpc <url>] [--network <name>] [--rules <path>]
               [--format text|json|md] [--uses a,b] [--timeout <ms>]
 wasmlock diff --pending [contract-id] [same options]
-wasmlock add <contract-id> [--lockfile <path>] [--network <name>] [--rpc <url>] [--label <text>]
-             [--uses a,b] [--pending rule,rule] [--rules <path>] [--no-snapshot] [--force]
-             [--dry-run] [--timeout <ms>]
+wasmlock add <contract-id> [<contract-id> ...] [--from <file>] [--lockfile <path>] [--network <name>]
+             [--rpc <url>] [--label <text>] [--uses a,b] [--pending rule,rule] [--rules <path>]
+             [--no-snapshot] [--force] [--all-or-nothing] [--dry-run] [--timeout <ms>]
+wasmlock add --from <file> [same options]
 wasmlock update [contract-id ...] [--lockfile <path>] [--network <name>] [--rpc <url>]
                 [--rules <path>] [--report-dir <path>] [--dry-run] [--format text|json]
                 [--timeout <ms>]
@@ -46,9 +47,11 @@ All commands that read the ledger accept `--lockfile`, `--network`, `--rpc`, `--
 | `--uses <a,b,...>` | `diff`, `add` | The functions you call. For `diff` it replaces the lockfile's `uses` for one run. |
 | `--pending` | `diff` | Diff against the candidate code of a pending upgrade. The contract is optional when exactly one contract of the lockfile is pending. |
 | `--pending <a,b,...>` | `add` | Pending-upgrade rule names to record for the contract. |
-| `--label <text>` | `add` | A name for the contract. |
+| `--from <file>` | `add` | Read contract addresses from a file, one per line, with an optional label after the address. See [`add`](#add). |
+| `--label <text>` | `add` | A name for the contract. For one address only: with several addresses or `--from`, write the label after the address in the file. |
 | `--no-snapshot` | `add` | Store the interface digest only. |
 | `--force` | `add` | Replace an existing entry. |
+| `--all-or-nothing` | `add` | With several contracts, write nothing unless every one of them was pinned or replaced. |
 | `--dry-run` | `add`, `update` | Write nothing and print what would change. |
 | `--report-dir <path>` | `update` | Where `report.json` and `report.md` go. The default is `wasmlock-report/`. |
 
@@ -65,11 +68,11 @@ The variables the GitHub Action sets for its own scripts are listed in [action.m
 
 | Code | `check` | `diff` | `add` | `update` | `validate` |
 | --- | --- | --- | --- | --- | --- |
-| `0` | all clean | nothing breaking | pinned | every drifted contract was updated, or nothing needed updating | the lockfile is well formed |
+| `0` | all clean | nothing breaking | pinned (several contracts: every one pinned or replaced) | every drifted contract was updated, or nothing needed updating | the lockfile is well formed |
 | `1` | any drift | a breaking or potentially breaking change | never | never | never |
 | `2` | pending: an upgrade is announced and not applied yet | never | never | never | never |
-| `3` | incomplete, with no drift and nothing pending | incomplete: nothing could be compared | the contract could not be read completely, nothing is written | a contract could not be read completely or cannot be pinned | never |
-| `4` | usage, lockfile or configuration error | the same | the same, or a Stellar Asset Contract | the same | the lockfile is not valid, or the file cannot be read |
+| `3` | incomplete, with no drift and nothing pending | incomplete: nothing could be compared | the contract could not be read completely, nothing is written (several contracts: any one was not pinned, the others are still written) | a contract could not be read completely or cannot be pinned | never |
+| `4` | usage, lockfile or configuration error | the same | the same, or a Stellar Asset Contract (several contracts: a bad address or a bad line of the file) | the same | the lockfile is not valid, or the file cannot be read |
 
 For `check`, when statuses are mixed, drift wins over pending, and pending wins over incomplete.
 `incomplete` is never `0`: a contract that could not be verified is not reported as clean.
@@ -212,7 +215,7 @@ it are `incomplete`, and nothing is written.
   pinned side unavailable once the code moves, and `update` re-pins it without a classification.
 - An id that is already pinned is an error. `--force` replaces the entry whole: `label`, `uses` and
   `pending` are not carried over, pass them again.
-- `--dry-run` prints the entry as JSON and writes nothing.
+- `--dry-run` prints the entry as JSON and writes nothing. (With several contracts it prints one line each, see below.)
 - An instance or a code entry that is archived is read and pinned like a live one, and the entry
   then records `"archivedWhenPinned": true`. A live contract has no such field.
 
@@ -222,6 +225,66 @@ canonical form, and only after the whole entry was built and validated.
 Exit codes: `0` pinned, `3` the contract could not be read completely, including a code entry whose
 bytes do not hash to its hash (nothing is written), `4`
 usage, lockfile or configuration error, or a Stellar Asset Contract, which has no Wasm to pin.
+
+### Several contracts
+
+`wasmlock add <id> <id> ...` and `wasmlock add --from <file>` pin many contracts in one run. The
+two forms can be mixed: the arguments come first, then the file. A run is one RPC session: one
+network passphrase check, then the instances and the code entries read in batches of up to 200
+keys, one batch after the other (nothing runs in parallel, so the provider's rate limit and the
+one retry of a request are respected, and the run takes a few requests however many contracts it
+holds). It reads the lockfile once and writes it once, atomically, at the end. At most 1000
+contracts are taken in one run.
+
+`--uses`, `--pending`, `--rules`, `--no-snapshot`, `--force`, `--dry-run` and `--timeout` apply to
+every contract of the run. `--label` names one contract, so with several addresses or `--from` it
+is a usage error: put the label in the file. `--all-or-nothing` is for runs of several contracts.
+
+**The file.** Plain UTF-8 text of at most 256 KiB, one contract per line:
+
+```text
+# the registry of the protocol
+CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK aquarius router
+CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4
+```
+
+The address comes first. After whitespace, the rest of the line is the label (optional, at most
+100 characters, spaces inside it are kept). Blank lines and lines whose first character after
+spaces is `#` are ignored; a `#` after the address belongs to the label. A line is at most 512
+bytes. The file is untrusted text: a label may not hold a control, bidirectional, invisible,
+private-use or unassigned character, and every value that a message quotes is escaped and cut
+short (see [security-model.md](security-model.md)).
+
+**Checked before any network call (exit `4`, nothing read or written).** Every address must be a
+well-formed contract address, every label and line must meet the rules above, and no address may
+appear twice, in the arguments and the file together. Every problem is listed, not only the first,
+each with its place (`argument 2`, `--from line 7`); a duplicate names both places. A file that is
+missing, is not a regular file, is too large, is not UTF-8 or lists no address is also exit `4`.
+
+**Output.** One line per contract, in the order given, then a summary line. A contract that fails
+never hides the others:
+
+```text
+added CBQD...6QUK (aquarius router): code hash 2f8e...3107, 78 functions
+skipped CARV...BDDC4: already in the lockfile, use --force to replace its entry
+failed CAAA...D2KM: the code entry does not exist on the ledger
+3 contracts: 1 pinned, 0 replaced, 1 skipped, 1 failed; wrote wasmlock.json
+```
+
+(Addresses and hashes are shortened here; the real lines hold them in full.) The verb is `added`,
+`replaced` (an existing entry replaced under `--force`), `skipped` (already in the lockfile and no
+`--force`, nothing is read for it) or `failed` (with its reasons: the contract could not be read
+completely, it is a Stellar Asset Contract, or a name in `--uses` is not a function it exports).
+Under `--dry-run`, and when `--all-or-nothing` stops the write, a contract that was read well is
+`would add` or `would replace`. Notes and warnings go to stderr.
+
+**Exit codes.** `0` only when every contract was pinned or replaced. `3` when any was not (`skipped`
+and `failed` both count): the contracts that were pinned or replaced are still written, in one
+write, unless `--all-or-nothing` is given, in which case nothing is written. `4` for a usage
+error, including a bad address or line (above), a network mismatch, or a lockfile that is not
+valid. `--dry-run` writes nothing, not even a new lockfile, and exits as the same run would.
+
+One address given alone (`wasmlock add <id>`) keeps the output and the exit codes described above.
 
 ## `update`
 
