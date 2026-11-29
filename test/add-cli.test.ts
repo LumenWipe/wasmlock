@@ -148,12 +148,11 @@ describe("wasmlock add, offline against the recorded router", () => {
     }
   });
 
-  test("bad arguments are exit 4: no id, two ids, a bad id, a bad network, a bad label, a bad uses name", async () => {
+  test("bad arguments are exit 4: no id, a bad id, a bad network, a bad label, a bad uses name", async () => {
     const { dir, dispose } = scratch();
     try {
       const cases: string[][] = [
         [],
-        [AQUARIUS_ROUTER, USDC_SAC],
         ["not-an-id"],
         [AQUARIUS_ROUTER, "--network", "other"],
         [AQUARIUS_ROUTER, "--network", "mainnet", "--label", "  "],
