@@ -220,7 +220,9 @@ it are `incomplete`, and nothing is written.
   then records `"archivedWhenPinned": true`. A live contract has no such field.
 
 The lockfile is written atomically (a temporary file in the same directory, then a rename), in
-canonical form, and only after the whole entry was built and validated.
+canonical form, and only after the whole entry was built and validated. The canonical form stores
+each interface snapshot once, in the top-level `snapshots` table, so a write also migrates a file
+in the older form that kept a copy in every entry (see [lockfile.md](lockfile.md#legacy-form-and-migration)).
 
 Exit codes: `0` pinned, `3` the contract could not be read completely, including a code entry whose
 bytes do not hash to its hash (nothing is written), `4`
@@ -301,7 +303,8 @@ named, whose `check` status is drift:
    `archivedWhenPinned` (set when the new code or instance is archived, dropped when it is live). `id`,
    `label`, `uses` and `pending` are never touched. A pin that stored the digest only stays
    digest-only.
-4. It writes the lockfile atomically, in canonical form, and a report directory (`--report-dir`,
+4. It writes the lockfile atomically, in canonical form (which also migrates a file in the older
+   inline-snapshot form, and drops a snapshot no entry uses any more), and a report directory (`--report-dir`,
    default `wasmlock-report/`) with `report.json` and `report.md`.
 
 A clean contract is skipped and listed as unchanged. A contract whose check is incomplete is not

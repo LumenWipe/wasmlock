@@ -1,7 +1,9 @@
 # Fixtures
 
-`lockfile/canonical.json` is a lockfile in canonical form, used to prove that parsing and
-serializing round-trip byte for byte.
+`lockfile/canonical.json` is a lockfile in canonical form (every snapshot once, in the top-level
+`snapshots` table), used to prove that parsing and serializing round-trip byte for byte.
+`lockfile/legacy.json` is the same lockfile in the older form, with the snapshot inline in an entry.
+It is read as it is and serializes to `canonical.json`, which keeps the legacy form tested.
 
 The contract ids and the hashes of the two named contracts are real mainnet values. Everything
 else in it (ledger numbers, the interface digest and snapshot, meta, the external reach and its

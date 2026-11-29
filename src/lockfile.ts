@@ -419,7 +419,17 @@ function readSnapshot(c: Collector, path: string, value: unknown): InterfaceSnap
   return { functions, types, errors, events };
 }
 
-function readInterface(c: Collector, path: string, value: unknown): InterfaceRecord | undefined {
+/** What the top-level `snapshots` table holds while a file is read. */
+interface SnapshotTable {
+  /** Every key present, valid or not, so an orphan or a double copy is reported once. */
+  readonly keys: ReadonlySet<string>;
+  /** The snapshots that passed validation and whose digest matches their key. */
+  readonly snapshots: ReadonlyMap<string, InterfaceSnapshot>;
+}
+
+const NO_TABLE: SnapshotTable = { keys: new Set(), snapshots: new Map() };
+
+function readInterface(c: Collector, path: string, value: unknown, table: SnapshotTable): InterfaceRecord | undefined {
   const obj = c.record(path, value);
   if (!obj) return undefined;
   c.keys(path, obj, ["digest"], ["snapshot"]);
@@ -431,14 +441,55 @@ function readInterface(c: Collector, path: string, value: unknown): InterfaceRec
     ? readSnapshot(c, `${path}.snapshot`, obj["snapshot"])
     : undefined;
   if (digest === undefined || !DIGEST.test(digest)) return undefined;
+  if (Object.hasOwn(obj, "snapshot") && table.keys.has(digest)) {
+    c.add(`${path}.snapshot`, "is also stored under $.snapshots: keep one copy, the one in the table");
+    return undefined;
+  }
   if (Object.hasOwn(obj, "snapshot") && snapshot === undefined) return undefined;
-  if (snapshot === undefined) return { digest };
+  if (snapshot === undefined) {
+    const shared = table.snapshots.get(digest);
+    return shared === undefined ? { digest } : { digest, snapshot: shared };
+  }
   const expected = interfaceDigest(snapshot);
   if (digest !== expected) {
     c.add(`${path}.digest`, `does not match the snapshot: expected ${expected}`);
     return undefined;
   }
   return { digest, snapshot };
+}
+
+/**
+ * Reads `snapshots`, the table of interface snapshots keyed by their digest. Every snapshot is held
+ * to the shape of an inline one and its digest is recomputed and must equal its key. The table
+ * cannot hold more snapshots than the file has contracts, which is checked before any of them is
+ * read, so a hostile file cannot make the validator hash more than the file's own size.
+ */
+function readSnapshotTable(c: Collector, value: unknown, contractCount: number): SnapshotTable {
+  const path = "$.snapshots";
+  const obj = c.record(path, value);
+  if (!obj) return NO_TABLE;
+  const keys = Object.keys(obj);
+  if (keys.length > contractCount) {
+    c.add(path, `holds ${String(keys.length)} snapshots for ${String(contractCount)} contracts: at most one per contract`);
+    return { keys: new Set(keys), snapshots: new Map() };
+  }
+  const snapshots = new Map<string, InterfaceSnapshot>();
+  for (const key of keys) {
+    const keyPath = `${path}[${JSON.stringify(key)}]`;
+    if (!DIGEST.test(key)) {
+      c.add(keyPath, "the key must be sha256: followed by 64 lowercase hex characters");
+      continue;
+    }
+    const snapshot = readSnapshot(c, keyPath, obj[key]);
+    if (snapshot === undefined) continue;
+    const expected = interfaceDigest(snapshot);
+    if (key !== expected) {
+      c.add(keyPath, `does not match its key: the digest of this snapshot is ${expected}`);
+      continue;
+    }
+    snapshots.set(key, snapshot);
+  }
+  return { keys: new Set(keys), snapshots };
 }
 
 function readImports(c: Collector, path: string, value: unknown): readonly ImportEntry[] | undefined {
@@ -510,7 +561,7 @@ function readMeta(c: Collector, path: string, value: unknown): readonly MetaEntr
   return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-function readContract(c: Collector, path: string, value: unknown): ContractEntry | undefined {
+function readContract(c: Collector, path: string, value: unknown, table: SnapshotTable): ContractEntry | undefined {
   const obj = c.record(path, value);
   if (!obj) return undefined;
   c.keys(
@@ -526,7 +577,7 @@ function readContract(c: Collector, path: string, value: unknown): ContractEntry
   const codeLedgerHint = c.positiveInt(`${path}.codeLedgerHint`, obj["codeLedgerHint"]);
   const instanceLedgerHint = c.positiveInt(`${path}.instanceLedgerHint`, obj["instanceLedgerHint"]);
   const pinnedAt = c.positiveInt(`${path}.pinnedAt`, obj["pinnedAt"]);
-  const iface = readInterface(c, `${path}.interface`, obj["interface"]);
+  const iface = readInterface(c, `${path}.interface`, obj["interface"], table);
   const meta = Object.hasOwn(obj, "meta") ? readMeta(c, `${path}.meta`, obj["meta"]) : undefined;
   const imports = Object.hasOwn(obj, "imports") ? readImports(c, `${path}.imports`, obj["imports"]) : undefined;
   const uses = Object.hasOwn(obj, "uses")
@@ -578,7 +629,7 @@ export function validateLockfile(value: unknown): Lockfile {
   const c = new Collector();
   const root = c.record("$", value);
   if (!root) throw new LockfileError(c.issues);
-  c.keys("$", root, ["version", "network", "networkId", "contracts"], []);
+  c.keys("$", root, ["version", "network", "networkId", "contracts"], ["snapshots"]);
 
   if (Object.hasOwn(root, "version") && root["version"] !== LOCKFILE_VERSION) {
     c.add("$.version", `unsupported version, this tool reads version ${String(LOCKFILE_VERSION)}`);
@@ -591,23 +642,48 @@ export function validateLockfile(value: unknown): Lockfile {
     c.add("$.networkId", `does not match the ${network} passphrase: the file is for another network`);
   }
 
-  const contracts: ContractEntry[] = [];
   const list = c.array("$.contracts", root["contracts"]);
+  const table = Object.hasOwn(root, "snapshots") ? readSnapshotTable(c, root["snapshots"], list?.length ?? 0) : NO_TABLE;
+  const read: ContractEntry[] = [];
   const ids = new Set<string>();
+  const referenced = new Set<string>();
   list?.forEach((item, index) => {
     const path = `$.contracts[${String(index)}]`;
-    const entry = readContract(c, path, item);
+    const entry = readContract(c, path, item, table);
     if (!entry) return;
     if (ids.has(entry.id)) c.add(`${path}.id`, `duplicate contract ${entry.id}`);
     ids.add(entry.id);
-    contracts.push(entry);
+    referenced.add(entry.interface.digest);
+    read.push(entry);
   });
+  for (const key of table.keys) {
+    if (DIGEST.test(key) && !referenced.has(key) && list !== undefined && read.length === list.length) {
+      c.add(`$.snapshots[${JSON.stringify(key)}]`, "is not referenced by any contract: remove it");
+    }
+  }
+  const contracts = shareSnapshots(read);
 
   if (c.issues.length > 0 || network === undefined || networkId === undefined) {
     throw new LockfileError(c.issues);
   }
   contracts.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return { version: LOCKFILE_VERSION, network, networkId, contracts };
+}
+
+/**
+ * A snapshot depends only on its digest, so every entry with a digest gets the snapshot any entry
+ * or the table holds for it. A legacy file and its migrated form therefore read the same.
+ */
+function shareSnapshots(entries: readonly ContractEntry[]): ContractEntry[] {
+  const known = new Map<string, InterfaceSnapshot>();
+  for (const entry of entries) {
+    if (entry.interface.snapshot !== undefined) known.set(entry.interface.digest, entry.interface.snapshot);
+  }
+  return entries.map((entry) => {
+    const snapshot = known.get(entry.interface.digest);
+    if (snapshot === undefined || entry.interface.snapshot !== undefined) return entry;
+    return { ...entry, interface: { digest: entry.interface.digest, snapshot } };
+  });
 }
 
 /** Parses lockfile text: rejects invalid JSON, repeated keys and anything outside the schema. */
@@ -627,9 +703,25 @@ export function parseLockfile(text: string): Lockfile {
   return validateLockfile(value);
 }
 
-/** The one canonical text of a lockfile: sorted keys, sorted contracts, trailing newline. */
+/**
+ * The one canonical text of a lockfile: sorted keys, sorted contracts, trailing newline. Every
+ * snapshot is stored once under `snapshots`, keyed by its digest, and the entries hold only the
+ * digest, so contracts that share an interface share one copy and a legacy file is migrated.
+ */
 export function serializeLockfile(lockfile: Lockfile): string {
-  return canonicalJson(validateLockfile(lockfile));
+  const valid = validateLockfile(lockfile);
+  const snapshots: Record<string, InterfaceSnapshot> = {};
+  for (const entry of valid.contracts) {
+    if (entry.interface.snapshot !== undefined) snapshots[entry.interface.digest] = entry.interface.snapshot;
+  }
+  const contracts = valid.contracts.map((entry) => ({ ...entry, interface: { digest: entry.interface.digest } }));
+  return canonicalJson({
+    version: valid.version,
+    network: valid.network,
+    networkId: valid.networkId,
+    contracts,
+    ...(Object.keys(snapshots).length > 0 && { snapshots }),
+  });
 }
 
 /** An empty lockfile for a network. */
