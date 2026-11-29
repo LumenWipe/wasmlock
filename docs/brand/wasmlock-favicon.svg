@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t d">
+<title id="t">wasmlock favicon</title>
+<desc id="d">Simplified wasmlock icon for 16 to 32 pixel use: a padlock silhouette in off white on near black with one blue square on the body.</desc>
+<rect width="64" height="64" rx="14" fill="#0C0E12"/>
+<g transform="translate(9.5 5) scale(0.75)"><path fill="#F6F7F8" fill-rule="evenodd" d="M12 24V18A18 18 0 0 1 30 0H30A18 18 0 0 1 48 18V24H37.5V18.0A7.5 7.5 0 0 0 30.0 10.5H30.0A7.5 7.5 0 0 0 22.5 18.0V24ZM6 24H54A6 6 0 0 1 60 30V66A6 6 0 0 1 54 72H6A6 6 0 0 1 0 66V30A6 6 0 0 1 6 24Z"/><path fill="#7BA2FF" d="M24 42h12v12h-12Z"/></g>
+</svg>

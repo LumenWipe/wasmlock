@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 72" width="300" height="360" role="img" aria-labelledby="t d">
+<title id="t">wasmlock mark</title>
+<desc id="d">A padlock with a round shackle and a body holding a grid of six small squares in two rows of three, where one square, the pinned hash, is filled in the center of the lower row and the other five are open holes, and in this one color file the pinned square is solid ink like the body, so it shows as a missing hole.</desc>
+<path fill="#15181E" fill-rule="evenodd" d="M12 24V18A18 18 0 0 1 30 0H30A18 18 0 0 1 48 18V24H37.5V18.0A7.5 7.5 0 0 0 30.0 10.5H30.0A7.5 7.5 0 0 0 22.5 18.0V24ZM6 24H54A6 6 0 0 1 60 30V66A6 6 0 0 1 54 72H6A6 6 0 0 1 0 66V30A6 6 0 0 1 6 24ZM10.5 36h9v9h-9ZM25.5 36h9v9h-9ZM40.5 36h9v9h-9ZM10.5 51h9v9h-9ZM40.5 51h9v9h-9Z"/>
+</svg>
