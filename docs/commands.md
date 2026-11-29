@@ -267,7 +267,7 @@ never hides the others:
 ```text
 added CBQD...6QUK (aquarius router): code hash 2f8e...3107, 78 functions
 skipped CARV...BDDC4: already in the lockfile, use --force to replace its entry
-failed CAAA...D2KM: the code entry does not exist on the ledger
+failed CAAA...D2KM (ghost): the contract instance does not exist on the ledger
 3 contracts: 1 pinned, 0 replaced, 1 skipped, 1 failed; wrote wasmlock.json
 ```
 
