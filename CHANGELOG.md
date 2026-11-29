@@ -6,6 +6,17 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `add` takes several contracts in one run, as `wasmlock add <id> <id> ...` or as
+  `wasmlock add --from <file>` (one address per line, an optional label after it, blank lines and
+  `#` comments ignored; at most 1000 contracts and 256 KiB). One RPC session, one read and one atomic write of the
+  lockfile, one line per contract and a summary. A contract that cannot be read does not hide the
+  others: the exit code is `0` only when every contract was pinned or replaced and `3` otherwise,
+  and the contracts that could be pinned are still written unless `--all-or-nothing` is given.
+  Every bad address or line of the file is listed and is exit `4`, before any network call.
+  `--dry-run` writes nothing. `add <id>` with one address behaves as before.
+
 ### Fixed
 
 - The release workflow retries `npm audit signatures` for about three minutes after a publish. The

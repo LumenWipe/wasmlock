@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 756" width="960" height="756" role="img" aria-labelledby="how-it-works-title how-it-works-desc">
+<title id="how-it-works-title">How wasmlock works</title>
+<desc id="how-it-works-desc">The lockfile wasmlock.json in your repository holds the pinned code hash, how each contract reaches its code, an interface snapshot and the functions you use. wasmlock check compares it with the live ledger read through a Stellar RPC endpoint and reports clean (exit 0), drift (1), pending (2) or incomplete (3); a usage error exits 4. On drift, wasmlock diff classifies the interface change as breaking, potentially breaking or non-breaking, wasmlock update locates the upgrade and writes a report, and the GitHub Action opens one pull request per contract and hash. A person reviews and merges it, which replaces the pin. Nothing is signed or submitted.</desc>
+<defs><style>.s{font-family:Geist, "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif}.m{font-family:"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}.b{font-weight:600}</style><marker id="how-it-works-arrow" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#4B515B"/></marker><marker id="how-it-works-arrow-ink" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#15181E"/></marker><marker id="how-it-works-arrow-accent" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><polygon points="0 0,10 4,0 8" fill="#2F5BFF"/></marker></defs>
+<rect width="960" height="756" fill="#F6F7F8"/>
+<text x="32" y="40" class="m" font-size="11" fill="#4B515B" letter-spacing="0.08em">HOW WASMLOCK WORKS</text>
+<rect x="32" y="64" width="288" height="320" rx="4" fill="#FFFFFF" stroke="#D5D9DF" stroke-width="1.5"/>
+<text x="48" y="88" class="m" font-size="11" fill="#4B515B" letter-spacing="0.08em">IN YOUR REPOSITORY</text>
+<rect x="640" y="64" width="288" height="320" rx="4" fill="#FFFFFF" stroke="#D5D9DF" stroke-width="1.5"/>
+<text x="656" y="88" class="m" font-size="11" fill="#4B515B" letter-spacing="0.08em">ON THE LEDGER</text>
+<rect x="48" y="104" width="256" height="48" rx="4" fill="#F6F7F8" stroke="#2F5BFF" stroke-width="2"/>
+<text x="64" y="126" class="m b" font-size="14" fill="#2F5BFF">wasmlock.json</text>
+<text x="64" y="143" class="s" font-size="11" fill="#4B515B">written by wasmlock add</text>
+<rect x="48" y="168" width="256" height="44" rx="4" fill="#F6F7F8" stroke="#2F5BFF" stroke-width="1.5"/>
+<text x="64" y="186" class="m b" font-size="12" fill="#2F5BFF">wasmHash</text>
+<text x="64" y="202" class="s" font-size="11" fill="#4B515B">the pinned code hash</text>
+<rect x="48" y="220" width="256" height="44" rx="4" fill="#F6F7F8" stroke="#D5D9DF" stroke-width="1.5"/>
+<text x="64" y="238" class="m b" font-size="12" fill="#15181E">reach</text>
+<text x="64" y="254" class="s" font-size="11" fill="#4B515B">how it reaches its code</text>
+<rect x="48" y="272" width="256" height="44" rx="4" fill="#F6F7F8" stroke="#D5D9DF" stroke-width="1.5"/>
+<text x="64" y="290" class="m b" font-size="12" fill="#15181E">interface</text>
+<text x="64" y="306" class="s" font-size="11" fill="#4B515B">digest and snapshot</text>
+<rect x="48" y="324" width="256" height="44" rx="4" fill="#F6F7F8" stroke="#D5D9DF" stroke-width="1.5"/>
+<text x="64" y="342" class="m b" font-size="12" fill="#15181E">uses</text>
+<text x="64" y="358" class="s" font-size="11" fill="#4B515B">the functions you call</text>
+<rect x="656" y="104" width="256" height="48" rx="4" fill="#F6F7F8" stroke="#15181E" stroke-width="1.5"/>
+<text x="672" y="126" class="s b" font-size="13" fill="#15181E">Stellar RPC endpoint</text>
+<text x="672" y="143" class="s" font-size="11" fill="#4B515B">read-only, holds no key</text>
+<rect x="656" y="168" width="256" height="44" rx="4" fill="#F6F7F8" stroke="#D5D9DF" stroke-width="1.5"/>
+<text x="672" y="186" class="m b" font-size="12" fill="#15181E">instance entry</text>
+<text x="672" y="202" class="s" font-size="11" fill="#4B515B">which code the contract runs</text>
+<rect x="656" y="220" width="256" height="44" rx="4" fill="#F6F7F8" stroke="#D5D9DF" stroke-width="1.5"/>
+<text x="672" y="238" class="m b" font-size="12" fill="#15181E">code entry</text>
+<text x="672" y="254" class="s" font-size="11" fill="#4B515B">the hash of the live code</text>
+<rect x="656" y="272" width="256" height="44" rx="4" fill="#F6F7F8" stroke="#D5D9DF" stroke-width="1.5"/>
+<text x="672" y="290" class="m b" font-size="12" fill="#15181E">owner tag entry</text>
+<text x="672" y="306" class="s" font-size="11" fill="#4B515B">external references only</text>
+<text x="656" y="340" class="s" font-size="11" fill="#4B515B">The endpoint is never read from the</text>
+<text x="656" y="356" class="s" font-size="11" fill="#4B515B">lockfile: --rpc, an env var or the default.</text>
+<rect x="376" y="196" width="208" height="72" rx="4" fill="#15181E"/>
+<text x="480" y="226" class="m b" font-size="15" fill="#F6F7F8" text-anchor="middle">wasmlock check</text>
+<text x="480" y="244" class="s" font-size="11" fill="#F6F7F8" text-anchor="middle" fill-opacity="0.9">read-only: compares the</text>
+<text x="480" y="258" class="s" font-size="11" fill="#F6F7F8" text-anchor="middle" fill-opacity="0.9">pin with the ledger</text>
+<path d="M320 232 L374 232" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<path d="M640 232 L586 232" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<text x="347" y="222" class="m" font-size="11" fill="#4B515B" text-anchor="middle">pin</text>
+<text x="613" y="222" class="m" font-size="11" fill="#4B515B" text-anchor="middle">live</text>
+<line x1="480" y1="268" x2="480" y2="396" stroke="#4B515B" stroke-width="1.5"/>
+<line x1="140" y1="396" x2="836" y2="396" stroke="#4B515B" stroke-width="1.5"/>
+<path d="M140 396 L140 406" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<path d="M372 396 L372 406" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<path d="M604 396 L604 406" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<path d="M836 396 L836 406" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<text x="492" y="332" class="s" font-size="11" fill="#4B515B">one status per contract</text>
+<rect x="32" y="408" width="216" height="84" rx="4" fill="#FFFFFF" stroke="#15181E" stroke-width="1.5"/>
+<text x="48" y="434" class="s b" font-size="15" fill="#15181E">clean</text>
+<text x="232" y="434" class="m b" font-size="12" fill="#15181E" text-anchor="end">exit 0</text>
+<text x="48" y="456" class="s" font-size="11.5" fill="#4B515B">the hash and the reach</text>
+<text x="48" y="472" class="s" font-size="11.5" fill="#4B515B">both match the pin</text>
+<rect x="264" y="408" width="216" height="84" rx="4" fill="#FFB800" fill-opacity="0.2" stroke="#B7791F" stroke-width="2"/>
+<rect x="264" y="408" width="216" height="84" rx="4" fill="none" stroke="#B7791F" stroke-width="2"/>
+<text x="280" y="434" class="s b" font-size="15" fill="#15181E">drift</text>
+<text x="464" y="434" class="m b" font-size="12" fill="#15181E" text-anchor="end">exit 1</text>
+<text x="280" y="456" class="s" font-size="11.5" fill="#4B515B">the hash, the reach or</text>
+<text x="280" y="472" class="s" font-size="11.5" fill="#4B515B">an external tag changed</text>
+<rect x="496" y="408" width="216" height="84" rx="4" fill="#FFFFFF" stroke="#B7791F" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="512" y="434" class="s b" font-size="15" fill="#15181E">pending</text>
+<text x="696" y="434" class="m b" font-size="12" fill="#15181E" text-anchor="end">exit 2</text>
+<text x="512" y="456" class="s" font-size="11.5" fill="#4B515B">an upgrade is announced</text>
+<text x="512" y="472" class="s" font-size="11.5" fill="#4B515B">and not applied yet</text>
+<rect x="728" y="408" width="216" height="84" rx="4" fill="#FFFFFF" stroke="#4B515B" stroke-width="1.5" stroke-dasharray="2,3"/>
+<text x="744" y="434" class="s b" font-size="15" fill="#15181E">incomplete</text>
+<text x="928" y="434" class="m b" font-size="12" fill="#15181E" text-anchor="end">exit 3</text>
+<text x="744" y="456" class="s" font-size="11.5" fill="#4B515B">could not be verified,</text>
+<text x="744" y="472" class="s" font-size="11.5" fill="#4B515B">never reported as clean</text>
+<text x="928" y="512" class="s" font-size="11" fill="#4B515B" text-anchor="end">mixed: drift, then pending, then incomplete. usage error: exit 4</text>
+<path d="M300 492 L300 516 Q300 524 292 524 L188 524 Q180 524 180 532 L180 546" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<text x="292" y="513" class="m" font-size="11" fill="#4B515B" text-anchor="end">on drift</text>
+<rect x="32" y="548" width="304" height="120" rx="4" fill="#FFFFFF" stroke="#15181E" stroke-width="1.5"/>
+<text x="48" y="572" class="m b" font-size="13" fill="#15181E">wasmlock diff</text>
+<text x="48" y="588" class="s" font-size="11" fill="#4B515B">compares the interface with the pin</text>
+<text x="48" y="602" class="s" font-size="11" fill="#4B515B" xml:space="preserve">using <tspan class="m">uses</tspan>, the functions you call</text>
+<rect x="48" y="615" width="10" height="10" rx="1" fill="#15181E" stroke="#15181E" stroke-width="1.2"/>
+<text x="66" y="624" class="s b" font-size="11.5" fill="#15181E">breaking</text>
+<text x="320" y="624" class="s" font-size="10.5" fill="#4B515B" text-anchor="end">a used function</text>
+<rect x="48" y="633" width="10" height="10" rx="1" fill="none" stroke="#15181E" stroke-width="1.2" stroke-dasharray="2,1.5"/>
+<text x="66" y="642" class="s b" font-size="11.5" fill="#15181E">potentially breaking</text>
+<text x="320" y="642" class="s" font-size="10.5" fill="#4B515B" text-anchor="end">uses undeclared</text>
+<rect x="48" y="651" width="10" height="10" rx="1" fill="none" stroke="#4B515B" stroke-width="1.2"/>
+<text x="66" y="660" class="s" font-size="11.5" fill="#15181E">non-breaking</text>
+<text x="320" y="660" class="s" font-size="10.5" fill="#4B515B" text-anchor="end">unused or added</text>
+<path d="M336 608 L358 608" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<rect x="360" y="548" width="192" height="120" rx="4" fill="#FFFFFF" stroke="#15181E" stroke-width="1.5"/>
+<text x="376" y="572" class="m b" font-size="13" fill="#15181E">wasmlock update</text>
+<text x="376" y="592" class="s" font-size="11" fill="#4B515B">locates the upgrade</text>
+<text x="376" y="608" class="s" font-size="11" fill="#4B515B">re-pins from the ledger</text>
+<text x="376" y="624" class="s" font-size="11" fill="#4B515B">writes report.md</text>
+<text x="376" y="640" class="s" font-size="11" fill="#4B515B">classifies like diff</text>
+<path d="M552 608 L574 608" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<rect x="576" y="548" width="192" height="120" rx="4" fill="#FFFFFF" stroke="#15181E" stroke-width="1.5"/>
+<text x="592" y="572" class="s b" font-size="13" fill="#15181E">GitHub Action</text>
+<text x="592" y="588" class="m" font-size="11" fill="#4B515B">mode: propose</text>
+<text x="592" y="608" class="s" font-size="11" fill="#4B515B">runs check, then update</text>
+<text x="592" y="624" class="s" font-size="11" fill="#4B515B">one pull request per</text>
+<text x="592" y="640" class="s" font-size="11" fill="#4B515B">contract and hash</text>
+<text x="592" y="656" class="s" font-size="11" fill="#4B515B">REST API, no git</text>
+<path d="M768 608 L790 608" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<rect x="792" y="548" width="136" height="120" rx="4" fill="#FFFFFF" stroke="#15181E" stroke-width="2.5"/>
+<circle cx="860" cy="574" r="4.5" fill="none" stroke="#15181E" stroke-width="1.6"/>
+<path d="M852 589 Q852 581 860 581 Q868 581 868 589" fill="none" stroke="#15181E" stroke-width="1.6"/>
+<text x="860" y="612" class="s b" font-size="13" fill="#15181E" text-anchor="middle">A person</text>
+<text x="860" y="632" class="s" font-size="11" fill="#4B515B" text-anchor="middle">reviews, then</text>
+<text x="860" y="648" class="s" font-size="11" fill="#4B515B" text-anchor="middle">merges the PR</text>
+<path d="M860 668 L860 684 Q860 692 852 692 L24 692 Q16 692 16 684 L16 231 Q16 224 23 224 L30 224" fill="none" stroke="#4B515B" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#how-it-works-arrow)"/>
+<text x="300" y="684" class="s" font-size="11" fill="#4B515B">a merge replaces the pin</text>
+<line x1="32" y1="720" x2="928" y2="720" stroke="#D5D9DF" stroke-width="1"/>
+<path d="M32 732 L60 732" fill="none" stroke="#4B515B" stroke-width="1.5" marker-end="url(#how-it-works-arrow)"/>
+<text x="68" y="736" class="s" font-size="11" fill="#4B515B">the tool acts</text>
+<path d="M168 732 L196 732" fill="none" stroke="#4B515B" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#how-it-works-arrow)"/>
+<text x="204" y="736" class="s" font-size="11" fill="#4B515B">a person acts</text>
+<rect x="312" y="726" width="12" height="12" rx="2" fill="none" stroke="#2F5BFF" stroke-width="2"/>
+<text x="332" y="736" class="s" font-size="11" fill="#4B515B">the pin</text>
+<rect x="396" y="726" width="12" height="12" rx="2" fill="#FFB800" fill-opacity="0.35" stroke="#B7791F" stroke-width="1.5"/>
+<text x="416" y="736" class="s" font-size="11" fill="#4B515B">drift or pending</text>
+<text x="928" y="736" class="s" font-size="11" fill="#4B515B" text-anchor="end">Read-only: nothing is signed or submitted.</text>
+</svg>
