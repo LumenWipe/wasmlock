@@ -33,7 +33,8 @@ It detects, documents and proposes:
 - `check` compares every pin with the live ledger: `clean`, `drift`, `pending` or `incomplete`.
 - `diff` compares the pinned interface with the live code, or with the candidate of a pending
   upgrade, and classifies each change.
-- `add` pins a live contract. `update` re-pins a drifted contract from values it read on the
+- `add` pins a live contract, or many in one run (`add <id> <id> ...`, or `add --from <file>`).
+  `update` re-pins a drifted contract from values it read on the
   ledger and writes a report to paste in a pull request.
 - A GitHub Action runs `check`, and can open one pull request per drifted contract.
 

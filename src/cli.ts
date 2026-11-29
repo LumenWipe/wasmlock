@@ -2,7 +2,8 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { addContract } from "./add.ts";
+import { addContract, addContracts, type ContractOutcome } from "./add.ts";
+import { collectTargets, MAX_CONTRACTS, MAX_FILE_BYTES, readAddressFile } from "./add-targets.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { checkLockfile, formatReport } from "./check.ts";
 import { ConfigError, parseHeaders, parseTimeout, resolveEndpoint } from "./config.ts";
@@ -31,7 +32,7 @@ commands:
   check             read the live ledger and report whether each pin still holds
   diff <contract>   compare the pinned interface with the live code's interface
   diff --pending [contract]  compare it with the code of a pending upgrade (the candidate)
-  add <contract>    read a live contract and pin it in the lockfile
+  add <contract>...  read live contracts and pin them in the lockfile
   update [contract...]  re-pin the contracts that drifted and write a report
 
 check options:
@@ -59,21 +60,30 @@ diff options:
 diff exit codes: 0 nothing breaking, 1 a breaking or potentially breaking change,
 3 incomplete (nothing could be compared), 4 usage, lockfile or configuration error
 
+add takes one or more contract addresses, and --from <file> adds the addresses of a file.
+
 add options:
   --lockfile <path>    the lockfile (default ${LOCKFILE_NAME}); created when it does not exist
   --network <name>     mainnet or testnet; required to create a lockfile, else it must match the file
   --rpc <url>          the RPC endpoint (else WASMLOCK_RPC_URL, else the public default)
-  --label <text>       a name for the contract
-  --uses <a,b,...>     the functions you call; each must be one the contract exports
+  --from <file>        read contract addresses from a file: one per line, an optional label after
+                       whitespace, blank lines and lines starting with # ignored (at most ${String(MAX_CONTRACTS)}
+                       contracts and ${String(MAX_FILE_BYTES / 1024)} KiB)
+  --label <text>       a name for the contract (one address only; in a file, write it after the address)
+  --uses <a,b,...>     the functions you call; each must be one the contract exports (every contract of the run)
   --pending <a,b,...>  pending-upgrade rules to record for the contract (a preset or a rule in the rules file)
   --rules <path>       the pending-upgrade rules (default ${RULES_FILE_NAME} next to the lockfile, when it exists)
   --no-snapshot        store the interface digest only (diff then cannot compare against this pin)
   --force              replace an existing entry
-  --dry-run            print the entry and write nothing
+  --all-or-nothing     with several contracts, write nothing unless every one was pinned
+  --dry-run            print the entry (several contracts: one line each) and write nothing
   --timeout <ms>       per-request timeout (default ${String(DEFAULT_TIMEOUT_MS)})
 
 add exit codes: 0 pinned, 3 the contract could not be read completely (nothing is written),
-4 usage, lockfile or configuration error, or a Stellar Asset Contract (it has no Wasm to pin)
+4 usage, lockfile or configuration error, or a Stellar Asset Contract (it has no Wasm to pin).
+With several contracts: one line each and a summary; 0 only when every contract was pinned or
+replaced, 3 when any was not (the others are still written, unless --all-or-nothing), 4 for a bad
+address or a bad line of the file (all are listed, nothing is read or written).
 
 update options:
   --lockfile <path>    the lockfile (default ${LOCKFILE_NAME})
@@ -238,6 +248,8 @@ async function add(args: readonly string[]): Promise<number> {
         uses: { type: "string" },
         pending: { type: "string" },
         rules: { type: "string" },
+        from: { type: "string" },
+        "all-or-nothing": { type: "boolean" },
         "no-snapshot": { type: "boolean" },
         force: { type: "boolean" },
         "dry-run": { type: "boolean" },
@@ -248,9 +260,10 @@ async function add(args: readonly string[]): Promise<number> {
     return fail(error instanceof Error ? error.message : String(error));
   }
   const { values, positionals } = parsed;
+  if (values.from !== undefined || positionals.length > 1) return addMany(values, positionals);
   try {
-    const [contractId, ...extra] = positionals;
-    if (contractId === undefined || extra.length > 0) throw new ConfigError("add takes exactly one contract address");
+    const [contractId] = positionals;
+    if (contractId === undefined) throw new ConfigError("add takes one or more contract addresses, or --from <file>");
     if (!isContractAddress(contractId)) throw new ConfigError(`${contractId} is not a valid contract address`);
     if (values.network !== undefined && !isNetwork(values.network)) throw new ConfigError('--network must be "mainnet" or "testnet"');
     if (values.label !== undefined && values.label.trim() === "") throw new ConfigError("--label must not be empty");
@@ -299,6 +312,96 @@ async function add(args: readonly string[]): Promise<number> {
         `  interface ${entry.interface.digest}${entry.interface.snapshot === undefined ? " (digest only)" : ` (${String(entry.interface.snapshot.functions.length)} functions)`}\n`,
     );
     return EXIT.clean;
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
+  }
+}
+
+interface AddValues {
+  readonly lockfile?: string | undefined;
+  readonly network?: string | undefined;
+  readonly rpc?: string | undefined;
+  readonly timeout?: string | undefined;
+  readonly label?: string | undefined;
+  readonly uses?: string | undefined;
+  readonly pending?: string | undefined;
+  readonly rules?: string | undefined;
+  readonly from?: string | undefined;
+  readonly "all-or-nothing"?: boolean | undefined;
+  readonly "no-snapshot"?: boolean | undefined;
+  readonly force?: boolean | undefined;
+  readonly "dry-run"?: boolean | undefined;
+}
+
+/** What one contract of a run is called in the output: its address and, in inert text, its label. */
+const named = (outcome: ContractOutcome): string => `${outcome.id}${outcome.label === undefined ? "" : ` (${forTerminal(outcome.label)})`}`;
+
+/** The one line of a contract. Every value that is not fixed text goes through the terminal escaping. */
+function outcomeLine(outcome: ContractOutcome, writing: boolean): string {
+  if (outcome.status === "added" || outcome.status === "replaced") {
+    const { entry } = outcome;
+    const verb = writing ? outcome.status : outcome.status === "added" ? "would add" : "would replace";
+    const shape = entry.interface.snapshot === undefined ? "digest only" : `${String(entry.interface.snapshot.functions.length)} functions`;
+    return `${verb} ${named(outcome)}: code hash ${entry.wasmHash}, ${shape}${entry.archivedWhenPinned === true ? ", archived when pinned" : ""}`;
+  }
+  if (outcome.status === "skipped") return `skipped ${named(outcome)}: already in the lockfile, use --force to replace its entry`;
+  if (outcome.status === "stellar-asset") return `failed ${named(outcome)}: a Stellar Asset Contract has no Wasm code to pin`;
+  return `failed ${named(outcome)}: ${outcome.reasons.map((reason) => textForTerminal(reason).replaceAll("\n", " ")).join("; ")}`;
+}
+
+/** `add` for several contracts: the addresses of the command line and of `--from`, one session, one write. */
+async function addMany(values: AddValues, positionals: readonly string[]): Promise<number> {
+  try {
+    if (values.network !== undefined && !isNetwork(values.network)) throw new ConfigError('--network must be "mainnet" or "testnet"');
+    if (values.label !== undefined) {
+      throw new ConfigError("--label names one contract: with several addresses or --from, write the label after the address (one per line in the file)");
+    }
+    const uses = values.uses === undefined ? undefined : parseUses(values.uses);
+    const pending = values.pending === undefined ? undefined : parseRuleNames(values.pending);
+    const { targets, problems } = collectTargets(positionals, values.from === undefined ? undefined : readAddressFile(values.from));
+    if (problems.length > 0) {
+      process.stderr.write(`${problems.map((problem) => `${problem}\n`).join("")}${String(problems.length)} problem(s) in the list of contracts; nothing was read or written\n`);
+      return EXIT.usage;
+    }
+    if (targets.length === 0) throw new ConfigError(`${values.from === undefined ? "add" : "--from"} lists no contract address`);
+    const path = values.lockfile ?? LOCKFILE_NAME;
+    const rules = loadRules(path, values.rules);
+    let lockfile: Lockfile;
+    if (existsSync(path)) {
+      lockfile = parseLockfile(readFileSync(path, "utf8"));
+      if (values.network !== undefined && values.network !== lockfile.network) {
+        throw new ConfigError(`--network ${values.network} does not match the lockfile (${lockfile.network})`);
+      }
+    } else {
+      if (values.network === undefined || !isNetwork(values.network)) throw new ConfigError(`${path} does not exist: pass --network mainnet or --network testnet to create it`);
+      lockfile = emptyLockfile(values.network);
+    }
+    const result = await addContracts(lockfile, resolveTransport(values, lockfile), {
+      items: targets.map(({ id, label }) => ({ id, ...(label !== undefined && { label }) })),
+      ...(uses !== undefined && { uses }),
+      ...(pending !== undefined && { pending }),
+      rules,
+      snapshot: values["no-snapshot"] !== true,
+      force: values.force === true,
+      allOrNothing: values["all-or-nothing"] === true,
+    });
+    const dryRun = values["dry-run"] === true;
+    const writing = !dryRun && result.next !== null;
+    for (const note of result.notes) process.stderr.write(`note: ${textForTerminal(note)}\n`);
+    for (const outcome of result.outcomes) {
+      if (outcome.status === "added" || outcome.status === "replaced") {
+        for (const warning of outcome.warnings) process.stderr.write(`warning: ${outcome.id}: ${textForTerminal(warning)}\n`);
+      }
+    }
+    if (result.next !== null && !dryRun) writeFileAtomic(path, serializeLockfile(result.next));
+    for (const outcome of result.outcomes) process.stdout.write(`${outcomeLine(outcome, writing)}\n`);
+    const count = (...statuses: ContractOutcome["status"][]): number => result.outcomes.filter((outcome) => statuses.includes(outcome.status)).length;
+    const unpinned = count("skipped", "failed", "stellar-asset");
+    const tail = dryRun ? "dry run, nothing written" : writing ? `wrote ${path}` : values["all-or-nothing"] === true && unpinned > 0 ? "nothing written (--all-or-nothing)" : "nothing written";
+    process.stdout.write(
+      `${String(result.outcomes.length)} contracts: ${String(count("added"))} pinned, ${String(count("replaced"))} replaced, ${String(count("skipped"))} skipped, ${String(count("failed", "stellar-asset"))} failed; ${tail}\n`,
+    );
+    return unpinned === 0 ? EXIT.clean : EXIT.incomplete;
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error));
   }
