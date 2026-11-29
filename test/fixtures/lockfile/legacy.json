@@ -1,0 +1,139 @@
+{
+  "contracts": [
+    {
+      "codeLedgerHint": 64900000,
+      "id": "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4",
+      "instanceLedgerHint": 64950000,
+      "interface": {
+        "digest": "sha256:ef941dcf91c61fcee9c20f95c08f779b503ec1da55b93aea351d367c3ee8215c"
+      },
+      "label": "synthetic-external",
+      "pinnedAt": 65100000,
+      "reach": {
+        "kind": "external",
+        "owner": "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK",
+        "ownerEntry": {
+          "hash": "437653282e9c93b0b4d736d8fde01bf002adefb61bfb75917e609f5336ee3190",
+          "lastModifiedLedger": 65000000
+        },
+        "tag": "example-tag"
+      },
+      "wasmHash": "437653282e9c93b0b4d736d8fde01bf002adefb61bfb75917e609f5336ee3190"
+    },
+    {
+      "codeLedgerHint": 64000000,
+      "id": "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK",
+      "imports": [
+        {
+          "module": "l",
+          "name": "_"
+        },
+        {
+          "module": "x",
+          "name": "1"
+        }
+      ],
+      "instanceLedgerHint": 64500000,
+      "interface": {
+        "digest": "sha256:ef941dcf91c61fcee9c20f95c08f779b503ec1da55b93aea351d367c3ee8215c",
+        "snapshot": {
+          "errors": [
+            {
+              "cases": [
+                {
+                  "name": "Unauthorized",
+                  "value": 1
+                }
+              ],
+              "name": "Error"
+            }
+          ],
+          "events": [
+            {
+              "dataFormat": "single-value",
+              "name": "swap",
+              "params": [
+                {
+                  "location": "data",
+                  "name": "amount",
+                  "type": "u128"
+                }
+              ],
+              "prefixTopics": [
+                "swap"
+              ]
+            }
+          ],
+          "functions": [
+            {
+              "inputs": [
+                {
+                  "name": "user",
+                  "type": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "u128"
+                }
+              ],
+              "name": "swap_chained",
+              "outputs": [
+                "u128"
+              ]
+            },
+            {
+              "inputs": [
+                {
+                  "name": "amount",
+                  "type": "u128"
+                }
+              ],
+              "name": "estimate_swap_chained",
+              "outputs": [
+                "u128"
+              ]
+            }
+          ],
+          "types": [
+            {
+              "fields": [
+                {
+                  "name": "hops",
+                  "type": "u32"
+                }
+              ],
+              "kind": "struct",
+              "name": "Route"
+            }
+          ]
+        }
+      },
+      "label": "aquarius-router",
+      "meta": [
+        {
+          "key": "rssdkver",
+          "value": "synthetic"
+        },
+        {
+          "key": "rsver",
+          "value": "synthetic"
+        }
+      ],
+      "pending": [
+        "aquarius-timelock"
+      ],
+      "pinnedAt": 65100000,
+      "reach": {
+        "kind": "wasm"
+      },
+      "uses": [
+        "estimate_swap_chained",
+        "swap_chained"
+      ],
+      "wasmHash": "c99539b023df4a28d7857d33ca4c915c2e20fec04f12b125132b84fbdf94dad3"
+    }
+  ],
+  "network": "mainnet",
+  "networkId": "7ac33997544e3175d266bd022439b22cdb16508c01163f26e5cb2a3e1045a979",
+  "version": 1
+}

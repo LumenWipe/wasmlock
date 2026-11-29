@@ -17,6 +17,25 @@ All notable changes to this project are written here. The format follows
   Every bad address or line of the file is listed and is exit `4`, before any network call.
   `--dry-run` writes nothing. `add <id>` with one address behaves as before.
 
+- The lockfile stores each interface snapshot once. A new optional top-level `snapshots` object maps
+  an interface digest to its snapshot, and an entry holds only its `interface.digest`. Contracts
+  that run the same code share one table entry, so a registry of 49 contracts with 22 distinct
+  interfaces goes from 1,151,075 bytes to 559,025, and re-pinning a group of pools that share code
+  changes one table entry instead of one copy per contract. The validator recomputes the digest of
+  every snapshot, rejects a table key that is not a digest, a table entry no contract uses, and an
+  entry that holds a snapshot both inline and in the table. The version stays 1. See
+  [docs/lockfile.md](docs/lockfile.md#snapshot-format).
+
+### Changed
+
+- `add`, `add --from` and `update` write the new canonical form, with every snapshot in
+  `snapshots`. A write therefore migrates a lockfile in the older form (a snapshot inside every
+  entry) as a side effect. The older form is still read, and `check`, `diff` and `update` behave
+  the same for both forms.
+- A lockfile that holds `snapshots` is rejected by 0.2.0 and earlier, which refuse unknown fields.
+  Upgrade everywhere the lockfile is read (CI, the Action, each developer machine) before
+  committing a lockfile that a newer release wrote.
+
 ### Fixed
 
 - The release workflow retries `npm audit signatures` for about three minutes after a publish. The

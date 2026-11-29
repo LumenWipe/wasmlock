@@ -35,78 +35,7 @@
       ],
       "instanceLedgerHint": 64500000,
       "interface": {
-        "digest": "sha256:ef941dcf91c61fcee9c20f95c08f779b503ec1da55b93aea351d367c3ee8215c",
-        "snapshot": {
-          "errors": [
-            {
-              "cases": [
-                {
-                  "name": "Unauthorized",
-                  "value": 1
-                }
-              ],
-              "name": "Error"
-            }
-          ],
-          "events": [
-            {
-              "dataFormat": "single-value",
-              "name": "swap",
-              "params": [
-                {
-                  "location": "data",
-                  "name": "amount",
-                  "type": "u128"
-                }
-              ],
-              "prefixTopics": [
-                "swap"
-              ]
-            }
-          ],
-          "functions": [
-            {
-              "inputs": [
-                {
-                  "name": "user",
-                  "type": "address"
-                },
-                {
-                  "name": "amount",
-                  "type": "u128"
-                }
-              ],
-              "name": "swap_chained",
-              "outputs": [
-                "u128"
-              ]
-            },
-            {
-              "inputs": [
-                {
-                  "name": "amount",
-                  "type": "u128"
-                }
-              ],
-              "name": "estimate_swap_chained",
-              "outputs": [
-                "u128"
-              ]
-            }
-          ],
-          "types": [
-            {
-              "fields": [
-                {
-                  "name": "hops",
-                  "type": "u32"
-                }
-              ],
-              "kind": "struct",
-              "name": "Route"
-            }
-          ]
-        }
+        "digest": "sha256:ef941dcf91c61fcee9c20f95c08f779b503ec1da55b93aea351d367c3ee8215c"
       },
       "label": "aquarius-router",
       "meta": [
@@ -135,5 +64,78 @@
   ],
   "network": "mainnet",
   "networkId": "7ac33997544e3175d266bd022439b22cdb16508c01163f26e5cb2a3e1045a979",
+  "snapshots": {
+    "sha256:ef941dcf91c61fcee9c20f95c08f779b503ec1da55b93aea351d367c3ee8215c": {
+      "errors": [
+        {
+          "cases": [
+            {
+              "name": "Unauthorized",
+              "value": 1
+            }
+          ],
+          "name": "Error"
+        }
+      ],
+      "events": [
+        {
+          "dataFormat": "single-value",
+          "name": "swap",
+          "params": [
+            {
+              "location": "data",
+              "name": "amount",
+              "type": "u128"
+            }
+          ],
+          "prefixTopics": [
+            "swap"
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "inputs": [
+            {
+              "name": "user",
+              "type": "address"
+            },
+            {
+              "name": "amount",
+              "type": "u128"
+            }
+          ],
+          "name": "swap_chained",
+          "outputs": [
+            "u128"
+          ]
+        },
+        {
+          "inputs": [
+            {
+              "name": "amount",
+              "type": "u128"
+            }
+          ],
+          "name": "estimate_swap_chained",
+          "outputs": [
+            "u128"
+          ]
+        }
+      ],
+      "types": [
+        {
+          "fields": [
+            {
+              "name": "hops",
+              "type": "u32"
+            }
+          ],
+          "kind": "struct",
+          "name": "Route"
+        }
+      ]
+    }
+  },
   "version": 1
 }

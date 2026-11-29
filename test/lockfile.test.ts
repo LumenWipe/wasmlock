@@ -11,13 +11,13 @@ import { isRecord } from "../src/json.ts";
 import { interfaceDigest, type Snapshot } from "../src/snapshot.ts";
 import { networkIdOf, NETWORK_PASSPHRASES } from "../src/network.ts";
 
-const FIXTURE = new URL("./fixtures/lockfile/canonical.json", import.meta.url);
-const canonical = readFileSync(FIXTURE, "utf8");
+const legacy = readFileSync(new URL("./fixtures/lockfile/legacy.json", import.meta.url), "utf8");
+const canonical = readFileSync(new URL("./fixtures/lockfile/canonical.json", import.meta.url), "utf8");
 const AQUARIUS = "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK";
 
 /** The fixture as plain JSON, edited by `edit`, as text. */
 function variant(edit: (root: Record<string, unknown>, contracts: Record<string, unknown>[]) => void): string {
-  const root: unknown = JSON.parse(canonical);
+  const root: unknown = JSON.parse(legacy);
   if (!isRecord(root) || !Array.isArray(root["contracts"])) throw new Error("fixture shape");
   edit(root, root["contracts"] as Record<string, unknown>[]);
   return JSON.stringify(root);
