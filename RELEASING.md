@@ -153,16 +153,19 @@ from the GitHub Release.
 - The repository must be public.
 - `action.yml` must have a `name`, a `description`, and branding. It has `branding.icon` and
   `branding.color`. The listing name must be unique: it may not match the name of an existing user
-  or organization, or an existing Marketplace listing, or a GitHub feature. The name `wasmlock` in
-  `action.yml` has not been checked against this rule: check it when you list it, and change the
-  `name` in `action.yml` first if it is taken.
+  or organization, or an existing Marketplace listing, or a GitHub feature. The name `wasmlock` was free when it was
+  listed (2026-11-29).
 - The account that publishes must have two-factor authentication enabled and must have accepted
   the GitHub Marketplace Developer Agreement.
 - When the release exists, edit it on GitHub and tick "Publish this Action to the GitHub
-  Marketplace". Choose the categories. The Marketplace lists the release that you edit.
+  Marketplace". Choose the categories. The Marketplace lists the release that you edit. After the
+  agreement is accepted, the form also asks for a security contact email (not shown publicly);
+  the categories are cleared when the form reloads, so choose them again before saving. GitHub
+  asks to confirm access with a passkey when you save.
 
-These requirements come from the GitHub documentation and have not been verified against a real
-listing from this repository.
+The listing is https://github.com/marketplace/actions/wasmlock. It was created from the release
+v0.3.1 with the categories `continuous-integration` and `security`. A new release is listed by
+ticking the same box when you edit it.
 
 ## Checks before each release
 
