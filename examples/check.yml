@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: LumenWipe/wasmlock@0000000000000000000000000000000000000000 # v0.1.0
+      - uses: LumenWipe/wasmlock@0000000000000000000000000000000000000000 # v0.3.1
         with:
           # Fail on drift (the default). Add pending to fail when an upgrade is announced as well.
           fail-on: drift

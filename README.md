@@ -245,7 +245,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: LumenWipe/wasmlock@v0.3.0
+      - uses: LumenWipe/wasmlock@v0.3.1
         with:
           fail-on: drift
 ```
@@ -265,7 +265,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       persist-credentials: false
-  - uses: LumenWipe/wasmlock@v0.3.0
+  - uses: LumenWipe/wasmlock@v0.3.1
     with:
       mode: propose
       token: ${{ secrets.WASMLOCK_TOKEN }}
@@ -313,7 +313,7 @@ tarball and `SHA256SUMS`. The steps to verify a version are in
 
 ## Limits
 
-These are the known limits of 0.3.0, as stated in the [changelog](CHANGELOG.md) and the
+These are the known limits of 0.3.1, as stated in the [changelog](CHANGELOG.md) and the
 [security model](docs/security-model.md).
 
 - The interface comes from the contract's self-declared spec. The tool does not analyze behavior,
