@@ -20,7 +20,7 @@ the result.
 | --- | --- |
 | The person who runs the tool and reviews the lockfile | Which contracts to pin, `uses`, and which rules apply. The decision to accept a re-pin. |
 | The code of `wasmlock` and, for the Action, the version you name | That it does what this documentation says. See [supply-chain.md](supply-chain.md). |
-| The RPC provider | The truth of its answers about the ledger (instance entries, events, transactions, account signers, the close time). The tool has no light client and cannot prove an answer. The code bytes of a code entry are not taken on trust: they are hashed and compared with the hash they were requested under. |
+| The RPC provider | The truth of its answers about the ledger, except the code bytes: instance entries, events, transactions, account signers, ledger numbers and the close time are taken as the provider states them, because the tool has no light client and cannot prove them (only the network passphrase and the hash of a transaction envelope are checked). The code bytes of a code entry are not taken on trust: `diff`, `diff --pending`, `update` and `add` hash them and compare the hash with the one they were requested under before parsing. `check` does not read the bytes. |
 | The runner and the GitHub API, for the Action | The environment the Action is given and the answers of the API, which it validates and bounds. |
 
 Everything else is untrusted: the code of a pinned contract and everything decoded from it, the text
@@ -163,7 +163,8 @@ for them.
   carries the hash it was requested by. It also verifies the Wasm bytes: a code hash is the SHA-256
   of the bytes, so `diff`, `diff --pending`, `update` and `add` hash the bytes of a code entry
   before they parse them, and bytes that do not hash to the requested hash end as `incomplete`
-  (exit `3`), are never parsed, and are never written to a lockfile or a report. A provider can
+  (exit `3`), are never parsed, and are never written to a lockfile or a report. `check` compares
+  hashes only and does not read the bytes. A provider can
   still withhold an entry, or lie about instance storage (which the pending-upgrade rules read),
   events, the signers and thresholds of an account, and the ledger numbers and close time, because
   the tool has no light client and cannot prove ledger state. The hash it is asked to fetch is
@@ -174,7 +175,9 @@ for them.
   is a signal, not a guarantee: the admin can revert, and the contract can allow an emergency path.
   Whether the emergency mode of the Aquarius router lets `apply_upgrade` skip the deadline has not
   been verified.
-- **The Action's glue has never run against the real GitHub API.** Its tests use a fake of the API.
+- **The Action's `propose` mode was tested against a fake of the GitHub API.** Its REST client was
+  also run against the real API for reads and for creating, updating and deleting a branch.
+  Creating a pull request, labels, comments and issues were not exercised against the real API.
 - **Only one platform is exercised.** The Action's self test runs on an Ubuntu runner.
 
 ## Out of scope

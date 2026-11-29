@@ -12,8 +12,9 @@ does the same check and then, through the GitHub API, opens or updates one pull 
 drifted contract and one issue per contract with a pending upgrade (see [Propose mode](#propose-mode)). Neither
 mode signs or submits anything to Stellar: the action only reads the ledger.
 
-The package is not on npm until the first release (see [../CHANGELOG.md](../CHANGELOG.md)), so the
-Action cannot install it before then.
+The Action installs the package from npm at the exact version of its `version` input, which
+defaults to the release the Action is pinned to (0.3.0 at the time of writing). Use a release of
+the Action that is on npm and in the [changelog](../CHANGELOG.md).
 
 ## Use in check mode
 
@@ -303,6 +304,9 @@ nowhere, and a hostile contract. The self test of the CI runs the composite acti
 mode against the same fake, asserts that exactly one pull request is created, and runs it again
 and asserts that it writes nothing.
 
-**The glue has never been run against the real GitHub API.** The tests and the CI never call it.
-The shape of the requests and answers is taken from its documentation, and the fake is only as
-faithful as that reading; a first run on a repository that can be thrown away is the real test.
+**The glue has been run only in part against the real GitHub API.** The tests and the CI call a
+fake. The REST client was also run against the real API for reads and for creating, updating and
+deleting a branch. Creating a pull request, labels, comments and issues were not exercised against
+the real API. The shape of those requests and answers is taken from the documentation, and the fake
+is only as faithful as that reading; a first run on a repository that can be thrown away is the
+real test.

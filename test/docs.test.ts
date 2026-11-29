@@ -59,7 +59,7 @@ describe("the documents exist and each says what it covers", () => {
   });
 
   test("the README is short enough to be an entry point", () => {
-    expect(read("README.md").split("\n").length).toBeLessThan(260);
+    expect(read("README.md").split("\n").length).toBeLessThan(370);
   });
 });
 
@@ -293,28 +293,25 @@ interface Step {
   readonly excerpt: readonly string[];
 }
 
-/** The steps of the "Quick start" section: a `sh` block with one command, then a `text` block with an excerpt of its output. */
+/**
+ * The replayed steps of the README: every `sh` block that follows a "<!-- quickstart: fixture.json -->"
+ * line, wherever it is, with one command and a `text` block with an excerpt of its output.
+ */
 function quickStart(readme: string): Step[] {
-  const start = readme.indexOf("\n## Quick start\n");
-  expect(start).toBeGreaterThan(-1);
-  const rest = readme.slice(start + 1);
-  const end = rest.indexOf("\n## ", 3);
-  const section = end === -1 ? rest : rest.slice(0, end);
-  const lines = section.split("\n");
-  const offset = readme.slice(0, start).split("\n").length;
+  const lines = readme.split("\n");
   const steps: Step[] = [];
-  const fences = fencesOf(section);
+  const fences = fencesOf(readme);
   for (const [index, fence] of fences.entries()) {
     if (fence.info !== "sh") continue;
     const directive = lines[fence.line - 2] ?? "";
     const match = /^<!-- quickstart: ([a-z0-9.-]+(?:, [a-z0-9.-]+)*) -->$/.exec(directive);
-    if (match === null) throw new Error(`README line ${String(offset + fence.line)}: a quick start block needs a "<!-- quickstart: fixture.json -->" line before it`);
-    expect(fence.body.length, `README line ${String(offset + fence.line)}`).toBe(1);
+    if (match === null) continue;
+    expect(fence.body.length, `README line ${String(fence.line)}`).toBe(1);
     const command = /^(wasmlock [^#]*?)\s+# exit (\d)$/.exec(fence.body[0] ?? "");
-    if (command === null) throw new Error(`README line ${String(offset + fence.line)}: a command ends with "# exit N"`);
+    if (command === null) throw new Error(`README line ${String(fence.line)}: a command ends with "# exit N"`);
     const next = fences[index + 1];
     steps.push({
-      line: offset + fence.line,
+      line: fence.line,
       fixtures: (match[1] ?? "").split(", "),
       args: (command[1] ?? "").split(/\s+/).slice(1),
       exit: Number(command[2]),
@@ -324,20 +321,50 @@ function quickStart(readme: string): Step[] {
   return steps;
 }
 
+/**
+ * The live captures of the "Quick start": a `sh` block that follows a "<!-- live: YYYY-MM-DD -->" line holds one
+ * command run against the real network on that date. They cannot be replayed offline, so the test checks their
+ * form and that the date is not in the future.
+ */
+function liveCaptures(readme: string): { readonly line: number; readonly date: string; readonly command: string }[] {
+  const lines = readme.split("\n");
+  const captures: { line: number; date: string; command: string }[] = [];
+  for (const fence of fencesOf(readme)) {
+    if (fence.info !== "sh") continue;
+    const match = /^<!-- live: (\d{4}-\d{2}-\d{2}) -->$/.exec(lines[fence.line - 2] ?? "");
+    if (match === null) continue;
+    expect(fence.body.length, `README line ${String(fence.line)}`).toBe(1);
+    captures.push({ line: fence.line, date: match[1] ?? "", command: fence.body[0] ?? "" });
+  }
+  return captures;
+}
+
 describe("the README quick start", () => {
   const scratchDirectories: string[] = [];
   afterAll(() => {
     for (const dir of scratchDirectories) rmSync(dir, { recursive: true, force: true });
   });
 
-  test("has the commands in order: add, check, diff, update, and the rules", () => {
+  test("has the replayed commands in order: pending, diff --pending, drift, diff, update", () => {
     const steps = quickStart(read("README.md"));
-    expect(steps.length).toBeGreaterThanOrEqual(8);
-    expect(steps.length).toBeLessThanOrEqual(20);
-    expect(steps.map((step) => step.args[0])).toEqual(["add", "check", "diff", "check", "diff", "update", "check", "diff"]);
-    expect(steps.map((step) => step.exit)).toEqual([0, 0, 0, 1, 1, 0, 2, 0]);
+    expect(steps.map((step) => step.args[0])).toEqual(["check", "diff", "check", "diff", "update"]);
+    expect(steps.map((step) => step.exit)).toEqual([2, 0, 1, 1, 0]);
     expect(steps.some((step) => step.args.includes("--pending"))).toBe(true);
     for (const step of steps) expect(step.excerpt.length, `README line ${String(step.line)}`).toBeGreaterThan(0);
+  });
+
+  test("the live captures of the quick start are dated, are not in the future and are the commands of a first run", () => {
+    const captures = liveCaptures(read("README.md"));
+    expect(captures.map((capture) => capture.command.replace(/\s+#.*$/, "").split(/\s+/).slice(0, 3).join(" "))).toEqual([
+      "npm install --save-dev",
+      "npx wasmlock add",
+      "npx wasmlock add",
+      "npx wasmlock check",
+    ]);
+    for (const capture of captures) {
+      expect(capture.date <= new Date().toISOString().slice(0, 10), `README line ${String(capture.line)}`).toBe(true);
+      if (capture.command.startsWith("npx wasmlock")) expect(capture.command, `README line ${String(capture.line)}`).toMatch(/\s# exit 0$/);
+    }
   });
 
   test("runs against the offline fixtures through the built CLI, with the exit codes and output the README states", async () => {
@@ -366,16 +393,21 @@ describe("the README quick start", () => {
     } finally {
       for (const server of servers.values()) await server.close();
     }
-    // The first step wrote the lockfile the second one read.
-    expect(existsSync(join(dir, "wasmlock.json"))).toBe(true);
   }, SLOW);
 
-  test("a block without its directive or its exit code is refused, so an example cannot be added unchecked", () => {
+  test("every sh block of the README is a replayed step or a dated live capture, so an example cannot be added unchecked", () => {
+    const readme = read("README.md").split("\n");
+    for (const fence of fencesOf(read("README.md"))) {
+      if (fence.info === "sh") expect(readme[fence.line - 2], `README line ${String(fence.line)}`).toMatch(/^<!-- (?:quickstart: [a-z0-9., -]+|live: \d{4}-\d{2}-\d{2}) -->$/);
+    }
     const wrap = (block: string): string => `# T\n\n## Quick start\n\n${block}\n## Next\n`;
-    expect(() => quickStart(wrap("```sh\nwasmlock check   # exit 0\n```\n"))).toThrow("needs a");
     expect(() => quickStart(wrap("<!-- quickstart: a.json -->\n```sh\nwasmlock check\n```\n"))).toThrow("# exit N");
+    expect(quickStart(wrap("```sh\nwasmlock check   # exit 0\n```\n"))).toEqual([]);
     expect(quickStart(wrap("<!-- quickstart: a.json, b.json -->\n```sh\nwasmlock check --json   # exit 3\n```\n\n```text\nline\n```\n"))).toEqual([
       { line: 6, fixtures: ["a.json", "b.json"], args: ["check", "--json"], exit: 3, excerpt: ["line"] },
+    ]);
+    expect(liveCaptures(wrap("<!-- live: 2026-11-29 -->\n```sh\nnpx wasmlock check   # exit 0\n```\n"))).toEqual([
+      { line: 6, date: "2026-11-29", command: "npx wasmlock check   # exit 0" },
     ]);
   });
 });

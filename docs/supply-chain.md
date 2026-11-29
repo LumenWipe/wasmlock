@@ -17,7 +17,9 @@ The package holds `dist`, `schema`, `LICENSE`, `README.md`, `THIRD_PARTY_NOTICES
 `package.json` that npm always adds. The Action (`action.yml` and `action/`) and the examples are
 not in the package: the Action is used from the repository at a commit.
 
-Until the first release, nothing is published. The package is not on npm.
+Version 0.3.0 is on npm, with a provenance attestation, and as a GitHub Release that holds the
+tarball `wasmlock-0.3.0.tgz`, `SHA256SUMS` and `THIRD_PARTY_NOTICES.txt`. Releases 0.1.0 and 0.2.0
+are on npm and on GitHub too.
 
 ## How the inlined code is pinned
 
@@ -48,10 +50,11 @@ Reproducing on another operating system or another Bun version has not been veri
 
 ## Provenance
 
-From the first release, the workflow `.github/workflows/release.yml` publishes with npm trusted
-publishing (OIDC, no npm token) and `--provenance`, so that npm records which repository, commit
-and workflow built the tarball. Nothing has been published yet, so no version has an attestation
-today, and this has not been exercised against the real registry.
+The workflow `.github/workflows/release.yml` publishes with npm trusted publishing (OIDC, no npm
+token) and `--provenance`, so that npm records which repository, commit and workflow built the
+tarball. Every release published by it carries that attestation, and the workflow checks it after
+the publish with `npm audit signatures`. A provenance attestation says where and how the tarball
+was built. It does not say that the code is free of defects.
 
 ## Verify a published version
 
