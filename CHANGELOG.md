@@ -6,6 +6,21 @@ All notable changes to this project are written here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-28
+
+Documentation and metadata only. There is no code change in the CLI or the Action.
+
+### Changed
+
+- The README is rewritten: the problem, a quick start with real output captured from mainnet, the
+  four diagrams, the Action in both modes, the security model and the limits.
+- `docs/supply-chain.md`, `docs/action.md`, `SECURITY.md` and `RELEASING.md` describe the published
+  package (npm with provenance, the GitHub Release) instead of an unpublished one. `docs/security-model.md`
+  says exactly what is verified of the RPC provider's answers, and `docs/commands.md` states the real
+  number of calls of the seven day event scan.
+- The Action's `description` is shorter, for the GitHub Marketplace listing.
+- The brand assets (icon, lockups, social card) and the architecture diagrams are in `docs/`.
+
 ## [0.3.0] - 2026-11-28
 
 Pinning a whole registry is one command, and a lockfile that pins many contracts that share code
@@ -127,7 +142,8 @@ The first release.
 - The release workflow has not run against the real npm registry. The first release is its first
   run.
 
-[Unreleased]: https://github.com/LumenWipe/wasmlock/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/LumenWipe/wasmlock/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/LumenWipe/wasmlock/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/LumenWipe/wasmlock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/LumenWipe/wasmlock/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LumenWipe/wasmlock/releases/tag/v0.1.0
